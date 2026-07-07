@@ -12,7 +12,8 @@ const MODE_LABELS: Record<ProjectMode, string> = {
 
 function formatDate(ts: number): string {
   const d = new Date(ts);
-  return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+  return d.toLocaleString('sv-SE');
+  // return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
 }
 
 export function ProjectList() {
@@ -67,7 +68,7 @@ export function ProjectList() {
       </div>
       {projectList.length === 0 ? (
         <div className="project-list-empty">
-          <p>暂无项目，点击下方按钮开始创建</p>
+          <p>{"暂无项目，点击 > 新建项目 < 开始创建"}</p>
         </div>
       ) : (
         <div className="project-grid">
@@ -105,7 +106,7 @@ export function ProjectList() {
                 )}
                 <div className="project-card-meta">
                   <span className="project-card-mode">{MODE_LABELS[meta.mode]}</span>
-                  <span className="project-card-date">{formatDate(meta.updatedAt)}</span>
+                  <span className="project-card-mode">{formatDate(meta.createdAt)}</span>
                 </div>
               </div>
               <div className="project-card-actions">

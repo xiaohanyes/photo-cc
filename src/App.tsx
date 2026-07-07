@@ -62,8 +62,6 @@ function App() {
   useEffect(() => {
     if (project && phase !== 'editor') {
       setPhase('editor');
-    } else {
-      setPhase('home');
     }
   }, [project]);
 
@@ -133,12 +131,12 @@ function App() {
           <h1>Photo CC</h1>
           <p>照片拼贴创作工具</p>
         </div>
-        <ProjectList />
         <div className="home-actions">
           <button onClick={() => setPhase('select-template')} className="btn btn-primary btn-large">
             + 新建项目
           </button>
         </div>
+        <ProjectList />
       </div>
     );
   }

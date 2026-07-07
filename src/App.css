@@ -1027,6 +1027,8 @@ input[type="range"]::-moz-range-thumb {
 
 .home-actions {
   margin-top: 1rem;
+  width: 100%;
+  text-align: center;
 }
 
 .btn-large {

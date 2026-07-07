@@ -930,10 +930,10 @@ export const useProjectStore = create(
         project.name = name;
         project.updatedAt = Date.now();
         await saveProjectById(id, project);
-        const { project: currentProject } = get();
-        if (currentProject && currentProject.id === id) {
-          set({ project: { ...currentProject, name, updatedAt: Date.now() } });
-        }
+        // const { project: currentProject } = get();
+        // if (currentProject && currentProject.id === id) {
+        //   set({ project: { ...currentProject, name, updatedAt: Date.now() } });
+        // }
       }
       await get().loadProjectList();
     },

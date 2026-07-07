@@ -998,6 +998,213 @@ input[type="range"]::-moz-range-thumb {
   pointer-events: none;
 }
 
+/* ── Home Page ── */
+.home-page {
+  min-height: 100dvh;
+  background: #f8f9fa;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem;
+  gap: 2rem;
+}
+
+.home-header {
+  text-align: center;
+}
+
+.home-header h1 {
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: #333;
+  margin-bottom: 0.5rem;
+}
+
+.home-header p {
+  font-size: 1rem;
+  color: #666;
+}
+
+.home-actions {
+  margin-top: 1rem;
+}
+
+.btn-large {
+  padding: 0.75rem 2rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* ── Project List ── */
+.project-list {
+  width: 100%;
+  max-width: 1200px;
+}
+
+.project-list-header {
+  margin-bottom: 1.5rem;
+}
+
+.project-list-header h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #333;
+}
+
+.project-list-empty {
+  text-align: center;
+  padding: 4rem;
+  background: #fff;
+  border-radius: 12px;
+  border: 2px dashed #e0e0e0;
+}
+
+.project-list-empty p {
+  color: #999;
+  font-size: 0.95rem;
+}
+
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.project-card {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.project-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+.project-card-preview {
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f5f5;
+}
+
+.project-card-layout {
+  font-size: 0.85rem;
+  color: #666;
+  background: rgba(255, 255, 255, 0.8);
+  padding: 0.35rem 0.75rem;
+  border-radius: 4px;
+}
+
+.project-card-body {
+  padding: 1rem;
+}
+
+.project-card-name {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #333;
+  margin: 0 0 0.5rem 0;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.project-card-name:hover {
+  color: #007aff;
+}
+
+.project-card-name-edit {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.project-name-input {
+  flex: 1;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #007aff;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.project-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.75rem;
+  color: #999;
+}
+
+.project-card-mode {
+  padding: 0.15rem 0.4rem;
+  background: #f0f0f0;
+  border-radius: 3px;
+}
+
+.project-card-actions {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0 1rem 1rem;
+}
+
+.project-card-actions .btn {
+  flex: 1;
+  padding: 0.4rem;
+  font-size: 0.8rem;
+}
+
+/* ── Template Select Header ── */
+.template-select-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 1200px;
+  margin-bottom: 2rem;
+}
+
+.template-select-header > div:nth-child(2) {
+  text-align: center;
+}
+
+.template-select-header h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 0 0 0.25rem 0;
+}
+
+.template-select-header p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #666;
+}
+
+/* ── Toolbar Back Button ── */
+.toolbar-back {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  font-size: 1.25rem;
+  color: #666;
+  cursor: pointer;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 0.5rem;
+}
+
+.toolbar-back:hover {
+  background: #f0f0f0;
+  color: #333;
+}
+
 /* ── Free Placement handles ── */
 .free-item {
   position: absolute;

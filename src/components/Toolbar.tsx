@@ -5,6 +5,7 @@ import type { ProjectMode } from '@/types';
 interface Props {
   onOpenExport: () => void;
   onOpenCanvasSize: () => void;
+  onBackHome: () => void;
 }
 
 const MODE_LABELS: Record<ProjectMode, string> = {
@@ -13,18 +14,17 @@ const MODE_LABELS: Record<ProjectMode, string> = {
   free: '自由摆放',
 };
 
-export function Toolbar({ onOpenExport, onOpenCanvasSize }: Props) {
+export function Toolbar({ onOpenExport, onOpenCanvasSize, onBackHome }: Props) {
   const canUndo = useProjectStore((s) => s.canUndo());
   const canRedo = useProjectStore((s) => s.canRedo());
   const undo = useProjectStore((s) => s.undo);
   const redo = useProjectStore((s) => s.redo);
   const exportToFile = useProjectStore((s) => s.exportToFile);
   const importFromFile = useProjectStore((s) => s.importFromFile);
-  const resetProject = useProjectStore((s) => s.resetProject);
   const mode = useProjectStore((s) => s.project?.mode ?? 'grid');
   const setMode = useProjectStore((s) => s.setMode);
   const projectName = useProjectStore((s) =>
-    s.project ? `项目 ${s.project.id.slice(0, 8)}` : '',
+    s.project ? s.project.name : '',
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -46,6 +46,7 @@ export function Toolbar({ onOpenExport, onOpenCanvasSize }: Props) {
 
   return (
     <div className="toolbar">
+      <button onClick={onBackHome} className="toolbar-back" title="返回首页">←</button>
       <span className="toolbar-title">{projectName}</span>
       <div className="toolbar-mode">
         <span className="toolbar-mode-label">模式：</span>
@@ -62,7 +63,7 @@ export function Toolbar({ onOpenExport, onOpenCanvasSize }: Props) {
         <button onClick={onOpenExport} title="导出图片">导出图片</button>
         <button onClick={exportToFile} title="导出 .pcc 项目文件">保存项目</button>
         <button onClick={handleImportClick} title="导入 .pcc 项目文件">导入项目</button>
-        <button onClick={resetProject} title="新建项目">新建</button>
+        <button onClick={onBackHome} title="返回首页">项目列表</button>
       </div>
       <input
         ref={fileInputRef}

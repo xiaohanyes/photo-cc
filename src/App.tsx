@@ -12,9 +12,11 @@ import { SlotInspectorPanel } from '@/components/SlotInspectorPanel';
 import { LayerPanel } from '@/components/LayerPanel';
 import { ExportDialog } from '@/components/ExportDialog';
 import { CanvasSizeDialog } from '@/components/CanvasSizeDialog';
+import { ProjectList } from '@/components/ProjectList';
+import { migrateLegacyProject } from '@/engine/persistence';
 import './App.css';
 
-type Phase = 'loading' | 'select-template' | 'editor';
+type Phase = 'loading' | 'home' | 'select-template' | 'editor';
 
 type Selection =
   | { kind: 'slot'; id: string }
@@ -25,6 +27,7 @@ type Selection =
 function App() {
   const project = useProjectStore((s) => s.project);
   const loadFromStorage = useProjectStore((s) => s.loadFromStorage);
+  const loadProjectList = useProjectStore((s) => s.loadProjectList);
   const styles = useProjectStore((s) => s.styles);
   const addTextOverlay = useProjectStore((s) => s.addTextOverlay);
   const addLabel = useProjectStore((s) => s.addLabel);
@@ -43,14 +46,25 @@ function App() {
   const canvasViewportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    loadFromStorage().then((restored) => {
-      if (!restored) setPhase('select-template');
-    });
-  }, [loadFromStorage]);
+    const init = async () => {
+      await migrateLegacyProject();
+      await loadProjectList();
+      const restored = await loadFromStorage();
+      if (restored) {
+        setPhase('editor');
+      } else {
+        setPhase('home');
+      }
+    };
+    init();
+  }, [loadFromStorage, loadProjectList]);
 
   useEffect(() => {
-    if (project) setPhase('editor');
-    else setPhase('select-template');
+    if (project && phase !== 'editor') {
+      setPhase('editor');
+    } else {
+      setPhase('home');
+    }
   }, [project]);
 
   const removeTextOverlay = useProjectStore((s) => s.removeTextOverlay);
@@ -112,11 +126,33 @@ function App() {
     return <div className="loading">加载中...</div>;
   }
 
+  if (phase === 'home') {
+    return (
+      <div className="home-page">
+        <div className="home-header">
+          <h1>Photo CC</h1>
+          <p>照片拼贴创作工具</p>
+        </div>
+        <ProjectList />
+        <div className="home-actions">
+          <button onClick={() => setPhase('select-template')} className="btn btn-primary btn-large">
+            + 新建项目
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (phase === 'select-template') {
     return (
       <div className="template-select">
-        <h1>Photo CC</h1>
-        <p>选择布局和风格开始创作</p>
+        <div className="template-select-header">
+          <button onClick={() => setPhase('home')} className="btn btn-secondary">← 返回</button>
+          <div>
+            <h1>新建项目</h1>
+            <p>选择布局和风格开始创作</p>
+          </div>
+        </div>
         <div className="template-select-panels">
           <LayoutSelector selectedStyleId={selectedStyleId} />
           <StyleSelector selectedId={selectedStyleId} onSelect={setSelectedStyleId} />
@@ -132,6 +168,10 @@ function App() {
       <Toolbar
         onOpenExport={() => setExportDialogOpen(true)}
         onOpenCanvasSize={() => setCanvasSizeOpen(true)}
+        onBackHome={() => {
+          setPhase('home');
+          loadProjectList();
+        }}
       />
       <div className="editor-body">
         <PhotoPanel onAddToCanvas={mode === 'free' ? handleAddToCanvas : undefined} />

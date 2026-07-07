@@ -12,6 +12,7 @@ export interface CanvasSize {
 
 export interface Project {
   id: string;
+  name: string;
   mode: ProjectMode;
   layoutId: string; // used in grid/freeform modes; ignored in free mode
   styleId: string;

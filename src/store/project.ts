@@ -32,6 +32,11 @@ import {
   deleteProject,
   exportProjectFile,
   parseProjectFile,
+  saveProjectById,
+  loadProjectById,
+  deleteProjectById,
+  listProjectMetas,
+  migrateLegacyProject,
 } from '@/engine/persistence';
 
 const MAX_UNDO_DEPTH = 50;
@@ -84,6 +89,7 @@ function migrateProject(raw: Project): Project {
     const layout = builtinLayouts.find((l) => l.id === out.layoutId);
     out.mode = layout?.type === 'freeform' ? 'freeform' : 'grid';
   }
+  if (!out.name) out.name = `项目 ${out.id.slice(0, 8)}`;
   if (!out.freePlacementItems) out.freePlacementItems = [];
   if (!out.canvasSize) out.canvasSize = { ...DEFAULT_CANVAS_SIZE };
   if (!out.slots) out.slots = [];
@@ -101,11 +107,13 @@ function migrateProject(raw: Project): Project {
   return out;
 }
 
-function createProject(layoutId: string, styleId: string): Project {
+function createProject(layoutId: string, styleId: string, name?: string): Project {
   const layout = builtinLayouts.find((l) => l.id === layoutId);
   if (!layout) throw new Error(`Layout not found: ${layoutId}`);
+  const id = generateId();
   return {
-    id: generateId(),
+    id,
+    name: name || `项目 ${id.slice(0, 8)}`,
     mode: layout.type === 'freeform' ? 'freeform' : 'grid',
     layoutId,
     styleId,
@@ -183,6 +191,7 @@ function gridSlotPct(
   };
 }export interface ProjectStore {
   project: Project | null;
+  projectList: import('@/engine/persistence').ProjectMeta[];
   layouts: Layout[];
   styles: StyleTheme[];
   labels: LabelPreset[];
@@ -190,7 +199,7 @@ function gridSlotPct(
   redoStack: Project[];
   transactionActive: boolean;
 
-  init: (layoutId: string, styleId: string) => void;
+  init: (layoutId: string, styleId: string, name?: string) => void;
 
   setMode: (mode: ProjectMode) => void;
   setLayout: (layoutId: string) => void;
@@ -237,11 +246,18 @@ function gridSlotPct(
   exportToFile: () => void;
   importFromFile: (file: File) => Promise<void>;
   resetProject: () => Promise<void>;
+
+  // Project list management
+  loadProjectList: () => Promise<void>;
+  switchProject: (id: string) => Promise<void>;
+  deleteProject: (id: string) => Promise<void>;
+  renameProject: (id: string, name: string) => Promise<void>;
 }
 
 export const useProjectStore = create(
   subscribeWithSelector<ProjectStore>((set, get) => ({
     project: null,
+    projectList: [],
     layouts: builtinLayouts,
     styles: builtinStyles,
     labels: builtinLabels,
@@ -249,8 +265,8 @@ export const useProjectStore = create(
     redoStack: [],
     transactionActive: false,
 
-    init: (layoutId, styleId) => {
-      set({ project: createProject(layoutId, styleId), undoStack: [], redoStack: [] });
+    init: (layoutId, styleId, name) => {
+      set({ project: createProject(layoutId, styleId, name), undoStack: [], redoStack: [] });
     },
 
     setMode: (mode) => {
@@ -877,8 +893,49 @@ export const useProjectStore = create(
     },
 
     resetProject: async () => {
-      await deleteProject();
+      const { project } = get();
+      if (project) {
+        await deleteProjectById(project.id);
+      }
       set({ project: null, undoStack: [], redoStack: [] });
+      await get().loadProjectList();
+    },
+
+    loadProjectList: async () => {
+      const metas = await listProjectMetas();
+      metas.sort((a, b) => b.updatedAt - a.updatedAt);
+      set({ projectList: metas });
+    },
+
+    switchProject: async (id) => {
+      const project = await loadProjectById(id);
+      if (project) {
+        set({ project: migrateProject(project), undoStack: [], redoStack: [] });
+      }
+      await get().loadProjectList();
+    },
+
+    deleteProject: async (id) => {
+      await deleteProjectById(id);
+      const { project } = get();
+      if (project && project.id === id) {
+        set({ project: null, undoStack: [], redoStack: [] });
+      }
+      await get().loadProjectList();
+    },
+
+    renameProject: async (id, name) => {
+      const project = await loadProjectById(id);
+      if (project) {
+        project.name = name;
+        project.updatedAt = Date.now();
+        await saveProjectById(id, project);
+        const { project: currentProject } = get();
+        if (currentProject && currentProject.id === id) {
+          set({ project: { ...currentProject, name, updatedAt: Date.now() } });
+        }
+      }
+      await get().loadProjectList();
     },
   })),
 );
@@ -891,7 +948,7 @@ useProjectStore.subscribe(
     if (!project) return;
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      saveProject(project).catch(console.error);
+      saveProjectById(project.id, project).catch(console.error);
     }, 500);
   },
 );

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useProjectStore } from '@/store/project';
 import type { ProjectMode } from '@/types';
 import type { ProjectMeta } from '@/engine/persistence';
@@ -24,6 +24,35 @@ export function ProjectList() {
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 8;
+
+  const totalPages = Math.max(1, Math.ceil(projectList.length / pageSize));
+  const startIndex = (currentPage - 1) * pageSize;
+  const endIndex = startIndex + pageSize;
+  const paginatedProjects = projectList.slice(startIndex, endIndex);
+
+  const handlePrevPage = () => {
+    if (currentPage > 1) {
+      setCurrentPage(currentPage - 1);
+    }
+  };
+
+  const handleNextPage = () => {
+    if (currentPage < totalPages) {
+      setCurrentPage(currentPage + 1);
+    }
+  };
+
+  const handleGoToPage = (page: number) => {
+    if (page >= 1 && page <= totalPages) {
+      setCurrentPage(page);
+    }
+  };
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [projectList.length]);
 
   const handleRenameStart = (meta: ProjectMeta) => {
     setEditingId(meta.id);
@@ -54,10 +83,20 @@ export function ProjectList() {
   };
 
   const getStylePreview = (styleId: string) => {
+    //TODO 获取项目样式
     const style = builtinStyles.find((s) => s.id === styleId);
     if (!style) return {};
+    if(style.background?.type === 'color') {
+      return {
+        backgroundColor: style.background?.value || '#e9e5e5ff',
+      };
+    }else if(style.background?.type === 'gradient') {
+      return {
+        background: style.background?.value,
+      };
+    }
     return {
-      backgroundColor: style.background?.type === 'color' ? style.background?.value || '#e9e5e5ff' : '#e9e5e5ff',
+      backgroundColor: '#e9e5e5ff'
     };
   };
 
@@ -71,60 +110,91 @@ export function ProjectList() {
           <p>{"暂无项目，点击 > 新建项目 < 开始创建"}</p>
         </div>
       ) : (
-        <div className="project-grid">
-          {projectList.map((meta) => (
-            <div key={meta.id} className="project-card">
-              <div className="project-card-preview" style={getStylePreview(meta.styleId)}>
+        <div>
+          <div className="project-grid">
+            {paginatedProjects.map((meta) => (
+              <div key={meta.id} className="project-card">
+                <div className="project-card-preview" style={getStylePreview(meta.styleId)} >
+                  {editingId === meta.id ? (
+                    <div className="project-card-name-edit">
+                      <input
+                        type="text"
+                        value={editingName}
+                        onChange={(e) => setEditingName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && editingName.trim() !== meta.name && editingName.trim() !== '') {
+                            handleRenameSave(meta.id);
+                          }
+                          if (e.key === 'Escape') handleRenameCancel();
+                        }}
+                        autoFocus
+                        className="project-name-input"
+                        // 失焦时自动保存
+                        onBlur={() => {
+                          if (editingName.trim() !== meta.name && editingName.trim() !== '') {
+                            handleRenameSave(meta.id)
+                          }
+                          handleRenameCancel();
+                        }}
+                      />
+                      {/* <button onClick={() => handleRenameSave(meta.id)} className="btn btn-sm">确定</button>
+                      <button onClick={handleRenameCancel} className="btn btn-sm btn-secondary">取消</button> */}
+                    </div>
+                  ) : (
+                    <h3
+                      className="project-card-name"
+                      onClick={() => handleRenameStart(meta)}
+                    >
+                      {meta.name}
+                    </h3>
+                  )}
+                </div>
+
                 <div className="project-card-layout">
-                  {getLayoutName(meta.layoutId)}
+                    {getLayoutName(meta.layoutId)}
                 </div>
-              </div>
-              <div className="project-card-body">
-                {editingId === meta.id ? (
-                  <div className="project-card-name-edit">
-                    <input
-                      type="text"
-                      value={editingName}
-                      onChange={(e) => setEditingName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') handleRenameSave(meta.id);
-                        if (e.key === 'Escape') handleRenameCancel();
-                      }}
-                      autoFocus
-                      className="project-name-input"
-                    />
-                    <button onClick={() => handleRenameSave(meta.id)} className="btn btn-sm">确定</button>
-                    <button onClick={handleRenameCancel} className="btn btn-sm btn-secondary">取消</button>
+                <div className="project-card-body">
+                  <div className="project-card-meta">
+                    <span className="project-card-mode">{MODE_LABELS[meta.mode]}</span>
+                    <span className="project-card-mode">{formatDate(meta.createdAt)}</span>
                   </div>
-                ) : (
-                  <h3
-                    className="project-card-name"
-                    onClick={() => handleRenameStart(meta)}
+                </div>
+                <div className="project-card-actions">
+                  <button
+                    onClick={() => switchProject(meta.id)}
+                    className="btn btn-primary btn-sm"
                   >
-                    {meta.name}
-                  </h3>
-                )}
-                <div className="project-card-meta">
-                  <span className="project-card-mode">{MODE_LABELS[meta.mode]}</span>
-                  <span className="project-card-mode">{formatDate(meta.createdAt)}</span>
+                    打开
+                  </button>
+                  <button
+                    onClick={() => handleDelete(meta.id, meta.name)}
+                    className="btn btn-danger btn-sm"
+                  >
+                    删除
+                  </button>
                 </div>
               </div>
-              <div className="project-card-actions">
-                <button
-                  onClick={() => switchProject(meta.id)}
-                  className="btn btn-primary btn-sm"
-                >
-                  打开
-                </button>
-                <button
-                  onClick={() => handleDelete(meta.id, meta.name)}
-                  className="btn btn-danger btn-sm"
-                >
-                  删除
-                </button>
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
+          <div className="project-pagination">
+            <button
+              onClick={handlePrevPage}
+              disabled={currentPage === 1}
+              className="btn btn-sm"
+            >
+              ←
+            </button>
+            <span className="pagination-info">
+              第 {currentPage} / {totalPages} 页
+            </span>
+            <button
+              onClick={handleNextPage}
+              disabled={currentPage === totalPages}
+              className="btn btn-sm"
+            >
+              →
+            </button>
+          </div>
         </div>
       )}
     </div>

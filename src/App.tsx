@@ -186,12 +186,6 @@ function App() {
             onAddLabel={handleAddLabel}
           />
         </div>
-        {mode === 'free' && (
-          <LayerPanel
-            selectedId={selection?.kind === 'free' ? selection.id : null}
-            onSelect={(id) => setSelection({ kind: 'free', id })}
-          />
-        )}
         {selection?.kind === 'text' && (
           <TextEditorPanel overlayId={selection.id} onClose={() => setSelection(null)} />
         )}
@@ -200,6 +194,12 @@ function App() {
         )}
         {selection?.kind === 'free' && (
           <SlotInspectorPanel id={selection.id} mode="free" onClose={() => setSelection(null)} />
+        )}
+        {mode === 'free' && (
+          <LayerPanel
+            selectedId={selection?.kind === 'free' ? selection.id : null}
+            onSelect={(id) => setSelection({ kind: 'free', id })}
+          />
         )}
       </div>
       <BackgroundEditor open={bgEditorOpen} onClose={() => setBgEditorOpen(false)} />

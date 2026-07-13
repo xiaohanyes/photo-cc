@@ -1,6 +1,8 @@
+import type { LayerItem } from './layer';
+
 export type FillMode = 'cover' | 'contain' | 'stretch';
 
-export interface FreePlacementItem {
+export interface FreePlacementItem extends LayerItem {
   id: string;
   photoAssetId: string;
   /** 0-100 percentage of canvas width/height, top-left corner */

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { useProjectStore } from '@/store/project';
 import type { ProjectMode } from '@/types';
 
@@ -26,7 +26,22 @@ export function Toolbar({ onOpenExport, onOpenCanvasSize, onBackHome }: Props) {
   const projectName = useProjectStore((s) =>
     s.project ? s.project.name : '',
   );
+  const renameCurrentProject = useProjectStore((s) => s.renameCurrentProject);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [editingName, setEditingName] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (editingName === null) setEditingName(projectName);
+  }, [projectName, editingName]);
+
+  const commitRename = () => {
+    if (editingName !== null && editingName.trim() && editingName !== projectName) {
+      renameCurrentProject(editingName);
+    } else {
+      setEditingName(projectName);
+    }
+  };
 
   const handleImportClick = () => {
     fileInputRef.current?.click();
@@ -47,7 +62,19 @@ export function Toolbar({ onOpenExport, onOpenCanvasSize, onBackHome }: Props) {
   return (
     <div className="toolbar">
       <button onClick={onBackHome} className="toolbar-back" title="返回首页">←</button>
-      <span className="toolbar-title">{projectName}</span>
+      <input
+        className="toolbar-title"
+        value={editingName ?? projectName}
+        onChange={(e) => setEditingName(e.target.value)}
+        onBlur={commitRename}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+          if (e.key === 'Escape') {
+            setEditingName(projectName);
+            e.currentTarget.blur();
+          }
+        }}
+      />
       <div className="toolbar-mode">
         <span className="toolbar-mode-label">模式：</span>
         <select value={mode} onChange={(e) => setMode(e.target.value as ProjectMode)}>

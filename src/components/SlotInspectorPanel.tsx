@@ -245,6 +245,8 @@ function Slider({
 }: {
   label: string; min: number; max: number; step: number; value: number; onChange: (v: number) => void;
 }) {
+  const beginTransaction = useProjectStore((s) => s.beginTransaction);
+  const endTransaction = useProjectStore((s) => s.endTransaction);
   return (
     <div className="panel-field">
       <div className="panel-slider-header">
@@ -258,6 +260,8 @@ function Slider({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
+        onPointerDown={() => beginTransaction()}
+        onPointerUp={() => endTransaction()}
       />
     </div>
   );

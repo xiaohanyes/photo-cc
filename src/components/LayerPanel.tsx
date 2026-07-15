@@ -31,6 +31,8 @@ export function LayerPanel({ selectedId, onSelect }: Props) {
   const reorderGroups = useProjectStore((s) => s.reorderGroups);
   const updateGroupParent = useProjectStore((s) => s.updateGroupParent);
   const moveLayerOrGroup = useProjectStore((s) => s.moveLayerOrGroup);
+  const beginTransaction = useProjectStore((s) => s.beginTransaction);
+  const endTransaction = useProjectStore((s) => s.endTransaction);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -589,6 +591,8 @@ export function LayerPanel({ selectedId, onSelect }: Props) {
               step="0.01"
               value={selectedLayer?.opacity ?? 1}
               onChange={handleOpacityChange}
+              onPointerDown={() => beginTransaction()}
+              onPointerUp={() => endTransaction()}
               className="layer-toolbar-opacity-slider"
             />
             <span className="layer-toolbar-value">{Math.round((selectedLayer?.opacity ?? 1) * 100)}%</span>

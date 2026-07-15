@@ -772,6 +772,7 @@
 .panel-field select,
 .panel-field input[type="number"],
 .panel-field input[type="text"] {
+  width: 100%;
   padding: 0.35rem 0.4rem;
   border: 1px solid #e0e0e0;
   border-radius: 4px;
@@ -779,6 +780,7 @@
   background: #fff;
   color: #333;
   transition: border-color 0.15s, box-shadow 0.15s;
+  box-sizing: border-box;
 }
 
 .panel-field select:hover,

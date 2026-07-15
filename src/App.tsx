@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useProjectStore } from '@/store/project';
+import { editingCanvasSize } from '@/types';
 import { LayoutSelector } from '@/components/LayoutSelector';
 import { StyleSelector } from '@/components/StyleSelector';
 import { Canvas } from '@/components/Canvas';
@@ -45,6 +46,37 @@ function App() {
   const [selection, setSelection] = useState<Selection>(null);
   const canvasViewportRef = useRef<HTMLDivElement>(null);
 
+  // Canvas zoom / pan (Photoshop-style)
+  const [canvasZoom, setCanvasZoom] = useState(1);
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [handToolActive, setHandToolActive] = useState(false);
+  const [zoomToolActive, setZoomToolActive] = useState(false);
+  const canvasContainerRef = useRef<HTMLDivElement>(null);
+  const initialZoomDone = useRef(false);
+
+  const handleZoomIn = useCallback(() => {
+    setCanvasZoom((z) => Math.min(5, z * 1.25));
+  }, []);
+  const handleZoomOut = useCallback(() => {
+    setCanvasZoom((z) => Math.max(0.05, z / 1.25));
+  }, []);
+  const handleZoomReset = useCallback(() => {
+    setCanvasZoom(1);
+    setPanOffset({ x: 0, y: 0 });
+  }, []);
+  const handleToggleHandTool = useCallback(() => {
+    setHandToolActive((v) => {
+      if (!v) setZoomToolActive(false); // mutually exclusive
+      return !v;
+    });
+  }, []);
+  const handleToggleZoomTool = useCallback(() => {
+    setZoomToolActive((v) => {
+      if (!v) setHandToolActive(false); // mutually exclusive
+      return !v;
+    });
+  }, []);
+
   useEffect(() => {
     const init = async () => {
       await migrateLegacyProject();
@@ -63,6 +95,45 @@ function App() {
     if (project && phase !== 'editor') {
       setPhase('editor');
     }
+  }, [project]);
+
+  // Initialize zoom to fit canvas within the viewport on project load / canvas size change
+  const prevAspectRatio = useRef(project?.exportConfig.aspectRatio);
+  const prevCustomRatio = useRef(project?.exportConfig.customRatio?.join(','));
+
+  useEffect(() => {
+    const ar = project?.exportConfig.aspectRatio;
+    const cr = project?.exportConfig.customRatio?.join(',');
+    if (ar !== prevAspectRatio.current || cr !== prevCustomRatio.current) {
+      initialZoomDone.current = false;
+      prevAspectRatio.current = ar;
+      prevCustomRatio.current = cr;
+    }
+
+    if (!project || initialZoomDone.current) return;
+    const cfg = project.exportConfig;
+    if (!cfg) return;
+    // Defer one frame so the container has been laid out
+    const raf = requestAnimationFrame(() => {
+      const container = canvasContainerRef.current;
+      if (!container) return;
+      const [editW, editH] = editingCanvasSize(cfg);
+      const availW = container.clientWidth - 72;
+      const availH = container.clientHeight - 72;
+      const s = Math.min(availW / editW, availH / editH);
+      const cw = container.clientWidth;
+      const ch = container.clientHeight;
+      if (cw <= 0 || ch <= 0) return;
+      if (s > 0) {
+        setCanvasZoom(s);
+        setPanOffset({
+          x: (cw - editW * s) / 2,
+          y: (ch - editH * s) / 2,
+        });
+        initialZoomDone.current = true;
+      }
+    });
+    return () => cancelAnimationFrame(raf);
   }, [project]);
 
   const removeTextOverlay = useProjectStore((s) => s.removeTextOverlay);
@@ -101,6 +172,31 @@ function App() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [selection, removeTextOverlay, removeFreeItem, undo, redo, canUndo, canRedo]);
+
+  // Keyboard: hand tool toggle (H) / zoom tool toggle (Z)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.ctrlKey || e.metaKey) return;
+      if (e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        setHandToolActive((v) => {
+          if (!v) setZoomToolActive(false);
+          return !v;
+        });
+      }
+      if (e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        setZoomToolActive((v) => {
+          if (!v) setHandToolActive(false);
+          return !v;
+        });
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   const handleAddText = useCallback(() => {
     addTextOverlay();
@@ -173,32 +269,53 @@ function App() {
       />
       <div className="editor-body">
         <PhotoPanel onAddToCanvas={mode === 'free' ? handleAddToCanvas : undefined} />
-        <div className="canvas-area">
+        <div className="canvas-area" ref={canvasContainerRef}>
           <Canvas
             ref={canvasViewportRef}
             onSelectText={(id) => setSelection({ kind: 'text', id })}
             onSelectSlot={(slotId) => setSelection({ kind: 'slot', id: slotId })}
             onSelectFreeItem={(id) => setSelection({ kind: 'free', id })}
+            canvasZoom={canvasZoom}
+            panOffset={panOffset}
+            onPanOffsetChange={setPanOffset}
+            onCanvasZoomChange={setCanvasZoom}
+            handToolActive={handToolActive}
+            zoomToolActive={zoomToolActive}
           />
           <FloatingActions
             onAddText={handleAddText}
             onEditBackground={() => setBgEditorOpen(true)}
             onAddLabel={handleAddLabel}
+            canvasZoom={canvasZoom}
+            onZoomIn={handleZoomIn}
+            onZoomOut={handleZoomOut}
+            onZoomReset={handleZoomReset}
+            handToolActive={handToolActive}
+            onToggleHandTool={handleToggleHandTool}
+            zoomToolActive={zoomToolActive}
+            onToggleZoomTool={handleToggleZoomTool}
           />
+          {/* Inspector panels as overlays inside canvas-area */}
+          {selection?.kind === 'text' && (
+            <div className="inspector-overlay">
+              <TextEditorPanel overlayId={selection.id} onClose={() => setSelection(null)} />
+            </div>
+          )}
+          {selection?.kind === 'slot' && (
+            <div className="inspector-overlay">
+              <SlotInspectorPanel id={selection.id} mode="slot" onClose={() => setSelection(null)} />
+            </div>
+          )}
+          {selection?.kind === 'free' && (
+            <div className="inspector-overlay">
+              <SlotInspectorPanel id={selection.id} mode="free" onClose={() => setSelection(null)} />
+            </div>
+          )}
         </div>
-        {selection?.kind === 'text' && (
-          <TextEditorPanel overlayId={selection.id} onClose={() => setSelection(null)} />
-        )}
-        {selection?.kind === 'slot' && (
-          <SlotInspectorPanel id={selection.id} mode="slot" onClose={() => setSelection(null)} />
-        )}
-        {selection?.kind === 'free' && (
-          <SlotInspectorPanel id={selection.id} mode="free" onClose={() => setSelection(null)} />
-        )}
         {mode === 'free' && (
           <LayerPanel
-            selectedId={selection?.kind === 'free' ? selection.id : null}
-            onSelect={(id) => setSelection({ kind: 'free', id })}
+            selectedId={selection?.kind === 'free' || selection?.kind === 'text' ? selection.id : null}
+            onSelect={(id, layerType) => setSelection({ kind: layerType === 'text' ? 'text' : 'free', id })}
           />
         )}
       </div>

@@ -19,40 +19,93 @@ interface CanvasProps {
   onSelectText: (id: string) => void;
   onSelectSlot: (slotId: string) => void;
   onSelectFreeItem: (id: string) => void;
+  canvasZoom: number;
+  panOffset: { x: number; y: number };
+  onPanOffsetChange: (offset: { x: number; y: number }) => void;
+  onCanvasZoomChange: (zoom: number) => void;
+  handToolActive: boolean;
+  zoomToolActive: boolean;
 }
 
 export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
-  { onSelectText, onSelectSlot, onSelectFreeItem },
+  { onSelectText, onSelectSlot, onSelectFreeItem, canvasZoom, panOffset, onPanOffsetChange, onCanvasZoomChange, handToolActive, zoomToolActive },
   forwardedRef,
 ) {
   const project = useProjectStore((s) => s.project);
   const styles = useProjectStore((s) => s.styles);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
+  // Hand-tool panning state
+  const panning = useRef(false);
+  const panStart = useRef({ x: 0, y: 0, px: 0, py: 0 });
 
-  const aspectRatio = project?.exportConfig.aspectRatio;
-  const customRatio = project?.exportConfig.customRatio?.join(',');
+  // Zoom-tool drag state
+  const zooming = useRef(false);
+  const zoomStart = useRef({ x: 0, startZoom: 1, cx: 0, cy: 0, px: 0, py: 0 });
 
-  // Track available space to scale the logical canvas down to fit.
-  // Re-run when aspect ratio changes so the scale recomputes for the new canvas shape.
-  useEffect(() => {
-    const el = viewportRef.current;
-    if (!el) return;
-    const update = () => {
-      const cfg = useProjectStore.getState().project?.exportConfig;
-      if (!cfg) return;
-      const [editW, editH] = editingCanvasSize(cfg);
-      // Reserve space for padding (1.5rem each side) + shadow margin (~24px)
-      const availW = el.clientWidth - 72;
-      const availH = el.clientHeight - 72;
-      const s = Math.min(availW / editW, availH / editH);
-      setScale(s > 0 ? s : 1);
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [aspectRatio, customRatio]);
+  const activeTool = handToolActive || zoomToolActive;
+
+  // Hand tool / Zoom tool: intercept pointer events (capture phase)
+  const handleWrapperPointerDownCapture = useCallback((e: React.PointerEvent) => {
+    if (handToolActive) {
+      e.preventDefault();
+      e.stopPropagation();
+      panning.current = true;
+      panStart.current = { x: e.clientX, y: e.clientY, px: panOffset.x, py: panOffset.y };
+      (e.target as HTMLElement).setPointerCapture(e.pointerId);
+
+      const onMove = (ev: PointerEvent) => {
+        if (!panning.current) return;
+        onPanOffsetChange({
+          x: panStart.current.px + (ev.clientX - panStart.current.x),
+          y: panStart.current.py + (ev.clientY - panStart.current.y),
+        });
+      };
+      const onUp = () => {
+        panning.current = false;
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+      };
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+      return;
+    }
+
+    if (zoomToolActive) {
+      e.preventDefault();
+      e.stopPropagation();
+      zooming.current = true;
+      const wrapperRect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      zoomStart.current = {
+        x: e.clientX,
+        startZoom: canvasZoom,
+        cx: e.clientX - wrapperRect.left,
+        cy: e.clientY - wrapperRect.top,
+        px: panOffset.x,
+        py: panOffset.y,
+      };
+      (e.target as HTMLElement).setPointerCapture(e.pointerId);
+
+      const onMove = (ev: PointerEvent) => {
+        if (!zooming.current) return;
+        const dx = ev.clientX - zoomStart.current.x;
+        const newZoom = Math.max(0.05, Math.min(5, zoomStart.current.startZoom + dx * 0.005));
+        const scale = newZoom / zoomStart.current.startZoom;
+        // Zoom centered at the pointer-down position
+        onPanOffsetChange({
+          x: zoomStart.current.cx - (zoomStart.current.cx - zoomStart.current.px) * scale,
+          y: zoomStart.current.cy - (zoomStart.current.cy - zoomStart.current.py) * scale,
+        });
+        onCanvasZoomChange(newZoom);
+      };
+      const onUp = () => {
+        zooming.current = false;
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+      };
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+    }
+  }, [handToolActive, zoomToolActive, panOffset, canvasZoom, onPanOffsetChange, onCanvasZoomChange]);
 
   if (!project) {
     return <div className="canvas-empty">请先选择模板</div>;
@@ -87,12 +140,18 @@ export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
   const isGridMode = project.mode !== 'free' && layout.type === 'grid';
 
   return (
-    <div className="canvas-wrapper" ref={viewportRef}>
+    <div
+      className="canvas-wrapper"
+      ref={viewportRef}
+      style={{ cursor: handToolActive ? (panning.current ? 'grabbing' : 'grab') : zoomToolActive ? 'zoom-in' : undefined }}
+      onPointerDownCapture={handleWrapperPointerDownCapture}
+    >
       <div
         className="canvas-scaled-box"
         style={{
-          width: `${editW * scale}px`,
-          height: `${editH * scale}px`,
+          width: `${editW * canvasZoom}px`,
+          height: `${editH * canvasZoom}px`,
+          transform: `translate(${panOffset.x}px, ${panOffset.y}px)`,
         }}
       >
         <div
@@ -101,7 +160,7 @@ export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
           style={{
             width: `${editW}px`,
             height: `${editH}px`,
-            transform: `scale(${scale})`,
+            transform: `scale(${canvasZoom})`,
             transformOrigin: 'top left',
             ...backgroundStyle,
             ...(isGridMode
@@ -124,7 +183,7 @@ export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
                   overlay={overlay}
                   viewportRef={viewportRef}
                   onSelect={() => onSelectText(overlay.id)}
-                  canvasScale={scale}
+                  canvasScale={canvasZoom}
                   opacity={overlay.opacity}
                   locked={overlay.locked}
                 />
@@ -139,7 +198,7 @@ export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
                 style={style}
                 photoAssets={project.photoAssets}
                 onSelect={onSelectFreeItem}
-                canvasScale={scale}
+                canvasScale={canvasZoom}
                 opacity={photoItem.opacity}
                 locked={photoItem.locked}
               />
@@ -174,7 +233,7 @@ export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
                     overlay={overlay}
                     viewportRef={viewportRef}
                     onSelect={() => onSelectText(overlay.id)}
-                    canvasScale={scale}
+                    canvasScale={canvasZoom}
                     opacity={overlay.opacity}
                     locked={overlay.locked}
                   />
@@ -322,7 +381,7 @@ function slotBoxStyle(
 }
 
 /* ── FreePlacementView ── */
-type FreeDragMode = 'none' | 'move' | 'scale-corner' | 'scale-edge-h' | 'scale-edge-v' | 'rotate';
+type FreeDragMode = 'none' | 'move' | 'scale-nw' | 'scale-ne' | 'scale-sw' | 'scale-se' | 'scale-top' | 'scale-bottom' | 'scale-left' | 'scale-right' | 'rotate';
 
 function FreePlacementView({
   item,
@@ -392,12 +451,9 @@ function FreePlacementView({
             x: clamp(start.x + pctX, -50, 100),
             y: clamp(start.y + pctY, -50, 100),
           });
-        } else if (m === 'scale-corner') {
-          // lockAspectRatio forces original-image aspect on the rectangle regardless of fillMode.
-          // Otherwise: stretch fillMode = free aspect; cover/contain already imply locked aspect visually.
+        } else if (m === 'scale-se') {
           const newW = Math.max(5, start.width + pctX);
           if (item.lockAspectRatio || item.fillMode !== 'stretch') {
-            // height is % of canvas height; convert width % → height % preserving image aspect
             const vp = getViewportSize();
             const canvasAspect = vp.w / vp.h;
             updateFreeItem(start.id, { width: newW, height: (newW * canvasAspect) / imageAspect });
@@ -405,10 +461,55 @@ function FreePlacementView({
             const newH = Math.max(5, start.height + pctY);
             updateFreeItem(start.id, { width: newW, height: newH });
           }
-        } else if (m === 'scale-edge-h') {
-          updateFreeItem(start.id, { height: Math.max(5, start.height + pctY) });
-        } else if (m === 'scale-edge-v') {
+        } else if (m === 'scale-sw') {
+          const newW = Math.max(5, start.width - pctX);
+          const newX = start.x + (start.width - newW);
+          if (item.lockAspectRatio || item.fillMode !== 'stretch') {
+            const vp = getViewportSize();
+            const canvasAspect = vp.w / vp.h;
+            const newH = (newW * canvasAspect) / imageAspect;
+            updateFreeItem(start.id, { x: newX, width: newW, height: newH });
+          } else {
+            const newH = Math.max(5, start.height + pctY);
+            updateFreeItem(start.id, { x: newX, width: newW, height: newH });
+          }
+        } else if (m === 'scale-ne') {
+          const newW = Math.max(5, start.width + pctX);
+          if (item.lockAspectRatio || item.fillMode !== 'stretch') {
+            const vp = getViewportSize();
+            const canvasAspect = vp.w / vp.h;
+            const newH = (newW * canvasAspect) / imageAspect;
+            const newY = start.y + (start.height - newH);
+            updateFreeItem(start.id, { y: newY, width: newW, height: newH });
+          } else {
+            const newH = Math.max(5, start.height - pctY);
+            const newY = start.y + (start.height - newH);
+            updateFreeItem(start.id, { y: newY, width: newW, height: newH });
+          }
+        } else if (m === 'scale-nw') {
+          const newW = Math.max(5, start.width - pctX);
+          const newX = start.x + (start.width - newW);
+          if (item.lockAspectRatio || item.fillMode !== 'stretch') {
+            const vp = getViewportSize();
+            const canvasAspect = vp.w / vp.h;
+            const newH = (newW * canvasAspect) / imageAspect;
+            const newY = start.y + (start.height - newH);
+            updateFreeItem(start.id, { x: newX, y: newY, width: newW, height: newH });
+          } else {
+            const newH = Math.max(5, start.height - pctY);
+            const newY = start.y + (start.height - newH);
+            updateFreeItem(start.id, { x: newX, y: newY, width: newW, height: newH });
+          }
+        } else if (m === 'scale-right') {
           updateFreeItem(start.id, { width: Math.max(5, start.width + pctX) });
+        } else if (m === 'scale-left') {
+          const newW = Math.max(5, start.width - pctX);
+          updateFreeItem(start.id, { x: start.x + (start.width - newW), width: newW });
+        } else if (m === 'scale-bottom') {
+          updateFreeItem(start.id, { height: Math.max(5, start.height + pctY) });
+        } else if (m === 'scale-top') {
+          const newH = Math.max(5, start.height - pctY);
+          updateFreeItem(start.id, { y: start.y + (start.height - newH), height: newH });
         } else if (m === 'rotate') {
           const cx = (start.x + start.width / 2) / 100 * vp.w * canvasScale;
           const cy = (start.y + start.height / 2) / 100 * vp.h * canvasScale;
@@ -488,25 +589,25 @@ function FreePlacementView({
         <div
           key={h}
           className={`free-handle free-handle-${h}`}
-          onPointerDown={(e) => { e.stopPropagation(); handlePointerDown(e, 'scale-corner'); }}
+          onPointerDown={(e) => { e.stopPropagation(); handlePointerDown(e, `scale-${h}` as FreeDragMode); }}
         />
       ))}
       {/* Edge handles */}
       <div
         className="free-handle free-handle-top"
-        onPointerDown={(e) => { e.stopPropagation(); handlePointerDown(e, 'scale-edge-h'); }}
+        onPointerDown={(e) => { e.stopPropagation(); handlePointerDown(e, 'scale-top'); }}
       />
       <div
         className="free-handle free-handle-bottom"
-        onPointerDown={(e) => { e.stopPropagation(); handlePointerDown(e, 'scale-edge-h'); }}
+        onPointerDown={(e) => { e.stopPropagation(); handlePointerDown(e, 'scale-bottom'); }}
       />
       <div
         className="free-handle free-handle-left"
-        onPointerDown={(e) => { e.stopPropagation(); handlePointerDown(e, 'scale-edge-v'); }}
+        onPointerDown={(e) => { e.stopPropagation(); handlePointerDown(e, 'scale-left'); }}
       />
       <div
         className="free-handle free-handle-right"
-        onPointerDown={(e) => { e.stopPropagation(); handlePointerDown(e, 'scale-edge-v'); }}
+        onPointerDown={(e) => { e.stopPropagation(); handlePointerDown(e, 'scale-right'); }}
       />
       {/* Rotation handle */}
       <div

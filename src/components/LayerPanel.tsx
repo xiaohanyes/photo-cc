@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useProjectStore } from '@/store/project';
-import type { LayerItem, LayerGroup } from '@/types/layer';
+import type { LayerItem, LayerGroup, LayerType } from '@/types/layer';
 import { getAllLayerInfos } from '@/types/layer';
 import type { FreePlacementItem } from '@/types/freePlacement';
 import type { TextOverlay } from '@/types/text';
@@ -8,7 +8,7 @@ import type { TextOverlay } from '@/types/text';
 
 interface Props {
   selectedId: string | null;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, layerType: LayerType) => void;
 }
 
 export function LayerPanel({ selectedId, onSelect }: Props) {
@@ -99,7 +99,10 @@ export function LayerPanel({ selectedId, onSelect }: Props) {
       );
     } else {
       setSelectedIds([id]);
-      onSelect(id);
+      const layer = layers.find((l) => l.id === id);
+      if (layer) {
+        onSelect(id, layer.layerType);
+      }
     }
   };
 

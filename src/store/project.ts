@@ -210,7 +210,9 @@ function gridSlotPct(
     width: (slot.colSpan / cols) * 100,
     height: (slot.rowSpan / rows) * 100,
   };
-}export interface ProjectStore {
+}
+
+export interface ProjectStore {
   project: Project | null;
   projectList: import('@/engine/persistence').ProjectMeta[];
   layouts: Layout[];
@@ -219,6 +221,7 @@ function gridSlotPct(
   undoStack: Project[];
   redoStack: Project[];
   transactionActive: boolean;
+  saveStatus: 'saved' | 'unsaved' | 'saving';
 
   init: (layoutId: string, styleId: string, name?: string) => void;
 
@@ -230,6 +233,7 @@ function gridSlotPct(
   setCanvasSize: (size: CanvasSize) => void;
 
   addPhotoAsset: (asset: PhotoAsset) => void;
+  deletePhotoAsset: (id: string) => void;
   assignPhotoToSlot: (slotId: string, assetId: string) => void;
   removePhotoFromSlot: (slotId: string) => void;
   updateAdjustment: (slotId: string, patch: Partial<PhotoAdjustment>) => void;
@@ -301,6 +305,7 @@ export const useProjectStore = create(
     undoStack: [],
     redoStack: [],
     transactionActive: false,
+    saveStatus: 'saved',
 
     init: (layoutId, styleId, name) => {
       set({ project: createProject(layoutId, styleId, name), undoStack: [], redoStack: [] });
@@ -456,6 +461,21 @@ export const useProjectStore = create(
           project: {
             ...state.project,
             photoAssets: [...state.project.photoAssets, asset],
+            updatedAt: Date.now(),
+          },
+        };
+      });
+    },
+
+    deletePhotoAsset: (id) => {
+      set((state) => {
+        if (!state.project) return state;
+        const next = pushUndo(state);
+        return {
+          ...next,
+          project: {
+            ...state.project,
+            photoAssets: state.project.photoAssets.filter((a) => a.id !== id),
             updatedAt: Date.now(),
           },
         };
@@ -628,46 +648,67 @@ export const useProjectStore = create(
         const next = pushUndo(state);
         const [editW, editH] = editingCanvasSize(prev.exportConfig);
         const canvasAspect = editW / editH;
-        const items = prev.photoAssets.map((asset, i) => {
-          const aspect = asset.height ? asset.width / asset.height : 1;
-          const width = 25 + Math.random() * 10;
-          // Preserve image aspect: height % = width % × (canvasW/canvasH) / imageAspect
-          const height = (width * canvasAspect) / aspect;
-          const x = 5 + Math.random() * Math.max(0, 90 - width);
-          const y = 5 + Math.random() * Math.max(0, 90 - height);
-          const rot = -15 + Math.random() * 30;
-          return {
-            id: generateId(),
-            layerType: 'photo',
-            photoAssetId: asset.id,
-            x,
-            y,
-            width,
-            height,
-            rotation: Math.round(rot),
-            zIndex: i,
-            fillMode: 'cover' as FillMode,
-            lockAspectRatio: false,
-            adjustment: { ...DEFAULT_ADJUSTMENT },
-            borderOverride: {
-              width: 8,
-              color: '#ffffff',
-              style: 'solid' as const,
-            },
-            shadowOverride: {
-              offsetX: 2,
-              offsetY: 6,
-              blur: 14,
-              spread: 0,
-              color: 'rgba(0,0,0,0.25)',
-            },
-            cornerRadiusOverride: 2,
-            visible: true,
-            locked: false,
-            opacity: 1,
-            name: asset?.fileName || '',
-          } satisfies FreePlacementItem;
-        });
+
+        function randomParam(height: number,width:number){
+          const aspect = height ? width / height : 1;
+            width = 25 + Math.random() * 10;
+            // Preserve image aspect: height % = width % × (canvasW/canvasH) / imageAspect
+            height = (width * canvasAspect) / aspect;
+            const x = 5 + Math.random() * Math.max(0, 90 - width);
+            const y = 5 + Math.random() * Math.max(0, 90 - height);
+            const rot = -15 + Math.random() * 30;
+            return {
+              x,
+              y,
+              width,
+              height,
+              rotation: Math.round(rot),
+            };
+        }
+        
+        let items;
+        if (prev.freePlacementItems && prev.freePlacementItems.length === 0) {
+          items = prev.photoAssets.map((asset, i) => {
+            return {
+              id: generateId(),
+              layerType: 'photo',
+              photoAssetId: asset.id,
+              zIndex: i,
+              fillMode: 'cover' as FillMode,
+              lockAspectRatio: false,
+              adjustment: { ...DEFAULT_ADJUSTMENT },
+              borderOverride: {
+                width: 8,
+                color: '#ffffff',
+                style: 'solid' as const,
+              },
+              shadowOverride: {
+                offsetX: 2,
+                offsetY: 6,
+                blur: 14,
+                spread: 0,
+                color: 'rgba(0,0,0,0.25)',
+              },
+              cornerRadiusOverride: 2,
+              visible: true,
+              locked: false,
+              opacity: 1,
+              name: asset?.fileName || '',
+              ...randomParam(asset.height,asset.width),
+            } satisfies FreePlacementItem;
+          });
+        } else {
+          items = prev.freePlacementItems.map((item)=>{
+            const {x,y,rotation} = randomParam(item.height,item.width);
+            return {
+              ...item,
+              x,
+              y,
+              rotation
+            }
+          });
+        }
+        
         return {
           ...next,
           project: {
@@ -915,6 +956,7 @@ export const useProjectStore = create(
 
     endTransaction: () => {
       set({ transactionActive: false });
+      scheduleSave();
     },
 
     undo: () => {
@@ -1410,13 +1452,28 @@ export const useProjectStore = create(
 
 // Auto-save to IndexedDB on project change
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleSave() {
+  const project = useProjectStore.getState().project;
+  if (!project) return;
+  useProjectStore.setState({ saveStatus: 'unsaved' });
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    useProjectStore.setState({ saveStatus: 'saving' });
+    saveProjectById(project.id, project)
+      .then(() => useProjectStore.setState({ saveStatus: 'saved' }))
+      .catch((err) => {
+        console.error(err);
+        useProjectStore.setState({ saveStatus: 'unsaved' });
+      });
+  }, 2000);
+}
+
 useProjectStore.subscribe(
   (state) => state.project,
-  (project) => {
-    if (!project) return;
-    if (saveTimer) clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      saveProjectById(project.id, project).catch(console.error);
-    }, 500);
+  (project, prev) => {
+    if (!project || project === prev) return;
+    // Skip during an active transaction — endTransaction will trigger the save
+    if (useProjectStore.getState().transactionActive) return;
+    scheduleSave();
   },
 );

@@ -268,7 +268,7 @@ function App() {
         }}
       />
       <div className="editor-body">
-        <PhotoPanel onAddToCanvas={mode === 'free' ? handleAddToCanvas : undefined} />
+        <PhotoPanel mode={mode} onAddToCanvas={mode === 'free' ? handleAddToCanvas : undefined} />
         <div className="canvas-area" ref={canvasContainerRef}>
           <Canvas
             ref={canvasViewportRef}

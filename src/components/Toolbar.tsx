@@ -22,6 +22,7 @@ export function Toolbar({ onOpenExport, onOpenCanvasSize, onBackHome }: Props) {
   const exportToFile = useProjectStore((s) => s.exportToFile);
   const importFromFile = useProjectStore((s) => s.importFromFile);
   const mode = useProjectStore((s) => s.project?.mode ?? 'grid');
+  const saveStatus = useProjectStore((s) => s.saveStatus);
   const setMode = useProjectStore((s) => s.setMode);
   const projectName = useProjectStore((s) =>
     s.project ? s.project.name : '',
@@ -75,6 +76,13 @@ export function Toolbar({ onOpenExport, onOpenCanvasSize, onBackHome }: Props) {
           }
         }}
       />
+      <span className="toolbar-save-status" title={
+        saveStatus === 'saved' ? '已自动保存' :
+        saveStatus === 'saving' ? '正在保存...' : '未保存'
+      }>
+        {saveStatus === 'saved' ? '✓ 已保存' :
+         saveStatus === 'saving' ? '⟳ 保存中...' : '! 未保存'}
+      </span>
       <div className="toolbar-mode">
         <span className="toolbar-mode-label">模式：</span>
         <select value={mode} onChange={(e) => setMode(e.target.value as ProjectMode)}>

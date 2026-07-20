@@ -44,13 +44,14 @@ test('beautify: load image and export PNG with correct dimensions', async ({ pag
   const modal = page.locator('.modal');
   await expect(modal).toBeVisible();
 
-  // 默认比例 16:9；选 1080（短边）分辨率 → 预期输出 1920 × 1080
-  await expect(modal.locator('.export-current-ratio')).toHaveText(/16:9/);
+  // 默认比例「自动」（ticket 04）：跟随首图 320×240 → 4:3；
+  // 选 1080（短边）分辨率 → 预期输出 1440 × 1080
+  await expect(modal.locator('.export-current-ratio')).toHaveText(/Auto/i);
   await modal
     .locator('.panel-field', { hasText: 'Resolution' })
     .locator('select')
     .selectOption('1080');
-  await expect(modal.locator('.export-size-preview')).toContainText('1920 × 1080');
+  await expect(modal.locator('.export-size-preview')).toContainText('1440 × 1080');
 
   // 触发导出并捕获下载
   const downloadPromise = page.waitForEvent('download');
@@ -61,7 +62,7 @@ test('beautify: load image and export PNG with correct dimensions', async ({ pag
   expect(download.suggestedFilename()).toMatch(/^photo-cc-.+\.png$/);
   const buf = await downloadToBuffer(download);
   expect(buf.length).toBeGreaterThan(0);
-  expect(pngSize(buf)).toEqual({ width: 1920, height: 1080 });
+  expect(pngSize(buf)).toEqual({ width: 1440, height: 1080 });
 
   // 导出成功后对话框关闭
   await expect(modal).toBeHidden();

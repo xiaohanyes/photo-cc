@@ -883,6 +883,86 @@ input[type="range"]::-moz-range-thumb {
   cursor: pointer;
 }
 
+/* ── Effect tier chips (Ticket 05) ── */
+.tier-chips {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.tier-chips-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.tier-chips-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.tier-chip {
+  padding: 0.4rem 0.2rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.tier-chip:hover {
+  border-color: var(--muted);
+}
+
+.tier-chip.active {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.panel-reset-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--text-dim);
+  font-size: 0.7rem;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.panel-reset-link:hover {
+  color: var(--accent);
+}
+
+.panel-advanced-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--text-dim);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.panel-advanced-toggle:hover {
+  color: var(--text);
+}
+
+.panel-subsection-title {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 0.25rem;
+}
+
 /* ── Label Preset Picker ── */
 .label-wrap {
   position: relative;

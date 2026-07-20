@@ -194,7 +194,7 @@ function SlotView({
   const border: BorderConfig = slot.borderOverride ?? style.slotBorder;
   const shadow: ShadowConfig | null = slot.shadowOverride ?? style.slotShadow;
   const cornerRadius = slot.cornerRadiusOverride ?? style.cornerRadius;
-  const boxStyle = slotBoxStyle(slotDef, layout, style, border, shadow, cornerRadius);
+  const boxStyle = slotBoxStyle(slotDef, layout, style, border, shadow, cornerRadius, !!slot.photoAssetId);
 
   const handleClick = () => {
     if (!slot.photoAssetId) {
@@ -268,10 +268,13 @@ function slotBoxStyle(
   border: BorderConfig,
   shadow: ShadowConfig | null,
   cornerRadius: number,
+  hasPhoto: boolean,
 ): React.CSSProperties {
+  // Dashed placeholder border only for empty slots — a filled slot with a
+  // 0-width stroke ("none" preset) must render borderless.
   const borderCss = border.width > 0
     ? `${border.width}px ${border.style} ${border.color}`
-    : '2px dashed #ccc';
+    : hasPhoto ? 'none' : '2px dashed #ccc';
   const shadowCss = shadow && (shadow.blur > 0 || shadow.spread > 0 || shadow.offsetX !== 0 || shadow.offsetY !== 0)
     ? `${shadow.offsetX}px ${shadow.offsetY}px ${shadow.blur}px ${shadow.spread}px ${shadow.color}`
     : 'none';

@@ -38,8 +38,19 @@ const zh = {
   saveProjectTip: '导出 .pcc 项目文件',
   importProject: '导入项目',
   importProjectTip: '导入 .pcc 项目文件',
-  newProject: '新建',
+  newProject: '新建项目', // port 01: 保留备用（首页新建入口即双场景卡片）
   importFailed: '导入失败',
+
+  myProjects: '我的项目', // port 01
+  projectOpen: '打开', // port 01
+  projectDelete: '删除', // port 01
+  deleteProjectConfirm: '确定删除项目「{name}」？此操作不可恢复。', // port 01
+  renameProjectTip: '点击重命名', // port 01
+  pageInfo: '第 {a} / {b} 页', // port 01
+  prevPage: '上一页', // port 01
+  nextPage: '下一页', // port 01
+  backHome: '首页', // port 01
+  backHomeTip: '保存并返回项目列表', // port 01
 
   photoAssets: '照片素材',
   uploadPhotos: '上传照片',
@@ -213,8 +224,19 @@ const en: Record<MsgKey, string> = {
   saveProjectTip: 'Export .pcc project file',
   importProject: 'Import Project',
   importProjectTip: 'Import .pcc project file',
-  newProject: 'New',
+  newProject: 'New Project', // port 01
   importFailed: 'Import failed',
+
+  myProjects: 'My Projects', // port 01
+  projectOpen: 'Open', // port 01
+  projectDelete: 'Delete', // port 01
+  deleteProjectConfirm: 'Delete project "{name}"? This cannot be undone.', // port 01
+  renameProjectTip: 'Click to rename', // port 01
+  pageInfo: 'Page {a} of {b}', // port 01
+  prevPage: 'Previous page', // port 01
+  nextPage: 'Next page', // port 01
+  backHome: 'Home', // port 01
+  backHomeTip: 'Save and return to the project list', // port 01
 
   photoAssets: 'Photos',
   uploadPhotos: 'Upload Photos',

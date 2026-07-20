@@ -149,6 +149,52 @@
   color: var(--text-dim);
 }
 
+/* port 01: back-home + click-to-rename project title */
+button.toolbar-back {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+button.toolbar-back:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+button.toolbar-title {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  cursor: text;
+  font-family: inherit;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.toolbar-title:hover {
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.toolbar-title-input {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-family: inherit;
+  width: 220px;
+  outline: none;
+}
+
 .toolbar-actions {
   display: flex;
   gap: 0.5rem;
@@ -1535,4 +1581,118 @@ input[type="range"]::-moz-range-thumb {
 
 .template-select .btn-back {
   align-self: flex-start;
+}
+
+/* ── port 01: home project list ── */
+.project-list {
+  width: 100%;
+  max-width: 960px;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.project-list-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.02em;
+}
+
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.project-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.project-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.project-card-preview {
+  position: relative;
+  height: 84px;
+  border-bottom: 1px solid var(--border);
+}
+
+.project-card-scene {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  letter-spacing: 0.03em;
+}
+
+.project-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.6rem 0.75rem 0.25rem;
+  text-align: left;
+}
+
+.project-card-name {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 4px;
+}
+
+.project-card-name:hover {
+  color: var(--accent);
+}
+
+.project-card-name-input {
+  padding: 0.15rem 0.3rem;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-family: inherit;
+  width: 100%;
+  outline: none;
+}
+
+.project-card-date {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.project-card-actions {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem 0.75rem;
+}
+
+.project-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.project-pagination-info {
+  font-size: 0.8rem;
+  color: var(--text-dim);
 }

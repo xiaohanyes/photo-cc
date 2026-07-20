@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useProjectStore } from '@/store/project';
 import { useT, useLang } from '@/i18n';
 import type { ProjectMode } from '@/types';
@@ -18,14 +18,22 @@ export function Toolbar({ onOpenExport, onOpenCanvasSize }: Props) {
   const redo = useProjectStore((s) => s.redo);
   const exportToFile = useProjectStore((s) => s.exportToFile);
   const importFromFile = useProjectStore((s) => s.importFromFile);
-  const resetProject = useProjectStore((s) => s.resetProject);
+  const closeProject = useProjectStore((s) => s.closeProject);
   const mode = useProjectStore((s) => s.project?.mode ?? 'grid');
   const scene = useProjectStore((s) => s.project?.scene ?? 'collage');
   const setMode = useProjectStore((s) => s.setMode);
-  const projectName = useProjectStore((s) =>
-    s.project ? `${t('project')} ${s.project.id.slice(0, 8)}` : '',
-  );
+  // port 01: editable project name, synced with the home list via renameCurrentProject
+  const projectName = useProjectStore((s) => s.project?.name ?? '');
+  const renameCurrentProject = useProjectStore((s) => s.renameCurrentProject);
+  const [editingName, setEditingName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const commitRename = () => {
+    if (editingName !== null && editingName.trim() && editingName.trim() !== projectName) {
+      renameCurrentProject(editingName);
+    }
+    setEditingName(null);
+  };
 
   const modeLabels: Record<ProjectMode, string> = {
     grid: t('modeGrid'),
@@ -51,7 +59,30 @@ export function Toolbar({ onOpenExport, onOpenCanvasSize }: Props) {
 
   return (
     <div className="toolbar">
-      <span className="toolbar-title">{projectName}</span>
+      <button className="toolbar-back" onClick={closeProject} title={t('backHomeTip')}>
+        ← {t('backHome')}
+      </button>
+      {editingName === null ? (
+        <button
+          className="toolbar-title"
+          title={t('renameProjectTip')}
+          onClick={() => setEditingName(projectName)}
+        >
+          {projectName}
+        </button>
+      ) : (
+        <input
+          className="toolbar-title-input"
+          value={editingName}
+          autoFocus
+          onChange={(e) => setEditingName(e.target.value)}
+          onBlur={commitRename}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+            if (e.key === 'Escape') setEditingName(null);
+          }}
+        />
+      )}
       {scene === 'collage' && (
         <div className="toolbar-mode">
           <span className="toolbar-mode-label">{t('mode')}</span>
@@ -69,7 +100,6 @@ export function Toolbar({ onOpenExport, onOpenCanvasSize }: Props) {
         <button onClick={onOpenExport} title={t('exportImage')}>{t('exportImage')}</button>
         <button onClick={exportToFile} title={t('saveProjectTip')}>{t('saveProject')}</button>
         <button onClick={handleImportClick} title={t('importProjectTip')}>{t('importProject')}</button>
-        <button onClick={resetProject} title={t('newProject')}>{t('newProject')}</button>
         <button onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')} title="Language">
           {lang === 'zh' ? 'EN' : '中'}
         </button>

@@ -113,6 +113,42 @@ function migrateProject(raw: Project): Project {
 /** Default canvas background for new beautify projects — never start on a blank white board. */
 const BEAUTIFY_DEFAULT_BG = 'linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #7367f0 100%)';
 
+/**
+ * Landing spot for a new free item (ticket 08): start from centered, then
+ * cascade diagonally in fixed steps until the spot is not (nearly) on top of
+ * an existing item's origin — simple and predictable, no packing heuristics.
+ * All units are % of canvas width/height, matching FreePlacementItem.
+ */
+function findLandingSpot(
+  items: readonly FreePlacementItem[],
+  width: number,
+  height: number,
+): { x: number; y: number } {
+  const STEP = 6; // % per cascade step
+  const TOLERANCE = 4; // % — centers closer than this count as "same spot"
+  const maxX = Math.max(0, 100 - width);
+  const maxY = Math.max(0, 100 - height);
+  const cx = Math.min(Math.max(0, 50 - width / 2), maxX);
+  const cy = Math.min(Math.max(0, 50 - height / 2), maxY);
+  for (let i = 0; i < 16; i++) {
+    // Cascade down-right from center; wrap back toward the top-left corner
+    // once we run out of canvas so late arrivals stay fully visible.
+    const rawX = cx + STEP * i;
+    const rawY = cy + STEP * i;
+    const x = rawX > maxX ? Math.max(0, cx - STEP * i) : rawX;
+    const y = rawY > maxY ? Math.max(0, cy - STEP * i) : rawY;
+    // Compare centers, not origins: a small image dead-center over a large one
+    // has a different origin but is still fully swallowed by it.
+    const occupied = items.some(
+      (it) =>
+        Math.abs(it.x + it.width / 2 - (x + width / 2)) < TOLERANCE &&
+        Math.abs(it.y + it.height / 2 - (y + height / 2)) < TOLERANCE,
+    );
+    if (!occupied) return { x, y };
+  }
+  return { x: cx, y: cy };
+}
+
 function createProject(layoutId: string, styleId: string, scene: Scene = 'collage'): Project {
   const layout = builtinLayouts.find((l) => l.id === layoutId);
   if (!layout) throw new Error(`Layout not found: ${layoutId}`);
@@ -488,13 +524,9 @@ export const useProjectStore = create(
             const canvasAspect = editW / editH;
             const width = 30;
             const height = (width * canvasAspect) / aspect;
-            item = {
-              ...item,
-              width,
-              height,
-              x: Math.max(0, 50 - width / 2),
-              y: Math.max(0, 50 - height / 2),
-            };
+            // Later arrivals cascade off-center so they never fully overlap (ticket 08)
+            const spot = findLandingSpot(freePlacementItems, width, height);
+            item = { ...item, width, height, x: spot.x, y: spot.y };
           }
           freePlacementItems = [...freePlacementItems, item];
         }
@@ -634,8 +666,11 @@ export const useProjectStore = create(
         const [editW, editH] = projectEditingSize(prev);
         const canvasAspect = editW / editH;
         const height = (width * canvasAspect) / aspect;
-        const x = at?.x ?? Math.max(0, 50 - width / 2);
-        const y = at?.y ?? Math.max(0, 50 - height / 2);
+        // No explicit drop point (e.g. panel click-add): cascade off existing
+        // items instead of stacking everything dead-center (ticket 08).
+        const spot = at ?? findLandingSpot(prev.freePlacementItems, width, height);
+        const x = spot.x;
+        const y = spot.y;
         const item: FreePlacementItem = {
           id,
           photoAssetId: assetId,

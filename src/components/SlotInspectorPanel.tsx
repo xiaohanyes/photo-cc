@@ -1,7 +1,7 @@
 import { useProjectStore } from '@/store/project';
 import { useT } from '@/i18n';
 import type { BorderConfig, ShadowConfig, FillMode, FreePlacementItem } from '@/types';
-import { DEFAULT_ADJUSTMENT, editingCanvasSize } from '@/types';
+import { DEFAULT_ADJUSTMENT, editingCanvasSize, projectAutoRatio } from '@/types';
 
 interface Props {
   /** slotId when in grid/freeform mode, freeItemId when in free mode */
@@ -98,7 +98,7 @@ export function SlotInspectorPanel({ id, mode, onClose }: Props) {
                 const asset = project.photoAssets.find((a) => a.id === freeItem.photoAssetId);
                 const aspect = asset && asset.height ? asset.width / asset.height : 1;
                 // height % must account for canvas w/h ratio to preserve image aspect visually
-                const [ew, eh] = editingCanvasSize(project.exportConfig);
+                const [ew, eh] = editingCanvasSize(project.exportConfig, projectAutoRatio(project));
                 const canvasAspect = ew / eh;
                 updateFreeItem(id, { height: (freeItem.width * canvasAspect) / aspect });
               }}>

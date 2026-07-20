@@ -1,7 +1,7 @@
 import { useRef, useCallback, useState, useEffect, forwardRef } from 'react';
 import { useProjectStore } from '@/store/project';
 import { useT } from '@/i18n';
-import { editingCanvasSize } from '@/types';
+import { editingCanvasSize, projectAutoRatio } from '@/types';
 import type {
   SlotInstance,
   PhotoAsset,
@@ -33,6 +33,8 @@ export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
 
   const aspectRatio = project?.exportConfig.aspectRatio;
   const customRatio = project?.exportConfig.customRatio?.join(',');
+  // ticket 04: 'auto' follows the first canvas image — recompute scale when it changes
+  const autoRatioKey = aspectRatio === 'auto' ? projectAutoRatio(project).join(',') : '';
 
   // Track available space to scale the logical canvas down to fit.
   // Re-run when aspect ratio changes so the scale recomputes for the new canvas shape.
@@ -40,9 +42,9 @@ export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
     const el = viewportRef.current;
     if (!el) return;
     const update = () => {
-      const cfg = useProjectStore.getState().project?.exportConfig;
-      if (!cfg) return;
-      const [editW, editH] = editingCanvasSize(cfg);
+      const proj = useProjectStore.getState().project;
+      if (!proj) return;
+      const [editW, editH] = editingCanvasSize(proj.exportConfig, projectAutoRatio(proj));
       // Reserve space for padding (1.5rem each side) + shadow margin (~24px)
       const availW = el.clientWidth - 72;
       const availH = el.clientHeight - 72;
@@ -53,7 +55,7 @@ export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [aspectRatio, customRatio]);
+  }, [aspectRatio, customRatio, autoRatioKey]);
 
   if (!project) {
     return <div className="canvas-empty">{t('selectTemplateFirst')}</div>;
@@ -84,7 +86,7 @@ export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
       }
     : { background: bgValue ?? '#fff' };
 
-  const [editW, editH] = editingCanvasSize(project.exportConfig);
+  const [editW, editH] = editingCanvasSize(project.exportConfig, projectAutoRatio(project));
   const isGridMode = project.mode !== 'free' && layout.type === 'grid';
 
   return (

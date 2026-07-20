@@ -21,7 +21,9 @@ import {
   DEFAULT_ADJUSTMENT,
   DEFAULT_EXPORT_CONFIG,
   DEFAULT_CANVAS_SIZE,
+  DEFAULT_BEAUTIFY_PADDING,
   editingCanvasSize,
+  projectAutoRatio,
 } from '@/types';
 import { builtinLayouts } from '@/data/layouts';
 import { builtinStyles } from '@/data/styles';
@@ -101,6 +103,10 @@ function migrateProject(raw: Project): Project {
       quality: legacy.quality ?? 1,
     };
   }
+  // ticket 04: beautify projects saved before padding existed get the default
+  if (out.scene === 'beautify' && typeof out.beautifyPadding !== 'number') {
+    out.beautifyPadding = DEFAULT_BEAUTIFY_PADDING;
+  }
   return out;
 }
 
@@ -132,7 +138,11 @@ function createProject(layoutId: string, styleId: string, scene: Scene = 'collag
     textOverlays: [],
     photoAssets: [],
     canvasSize: { ...DEFAULT_CANVAS_SIZE },
-    exportConfig: { ...DEFAULT_EXPORT_CONFIG },
+    // ticket 04: beautify defaults to 'auto' ratio (canvas follows first image); collage unchanged
+    exportConfig: beautify
+      ? { ...DEFAULT_EXPORT_CONFIG, aspectRatio: 'auto' }
+      : { ...DEFAULT_EXPORT_CONFIG },
+    beautifyPadding: beautify ? DEFAULT_BEAUTIFY_PADDING : undefined,
     createdAt: Date.now(),
     updatedAt: Date.now(),
   };
@@ -191,7 +201,48 @@ function gridSlotPct(
     width: (slot.colSpan / cols) * 100,
     height: (slot.rowSpan / rows) * 100,
   };
-}export interface ProjectStore {
+}
+
+/* ── Ticket 04: 'auto' ratio + beautify padding helpers ── */
+
+/** Editing canvas size with the 'auto' ratio resolved from the project's first canvas image. */
+function projectEditingSize(project: Project): [number, number] {
+  return editingCanvasSize(project.exportConfig, projectAutoRatio(project));
+}
+
+/**
+ * Fit + center the beautify hero image: it spans (100 − 2×padding)% of the
+ * limiting canvas axis while preserving the image's own aspect ratio.
+ */
+function heroLayout(project: Project, item: FreePlacementItem): FreePlacementItem {
+  const pad = Math.min(30, Math.max(0, project.beautifyPadding ?? DEFAULT_BEAUTIFY_PADDING));
+  const asset = project.photoAssets.find((a) => a.id === item.photoAssetId);
+  const aspect = asset && asset.height ? asset.width / asset.height : 1;
+  const [editW, editH] = projectEditingSize(project);
+  const canvasAspect = editW / editH;
+  const max = 100 - 2 * pad;
+  // height is % of canvas height → convert via canvasAspect (see addFreeItem)
+  let width = max;
+  let height = (width * canvasAspect) / aspect;
+  if (height > max) {
+    height = max;
+    width = (height * aspect) / canvasAspect;
+  }
+  return { ...item, width, height, x: 50 - width / 2, y: 50 - height / 2 };
+}
+
+/**
+ * Single-image beautify canvas: re-center + re-fit the hero after a padding or
+ * ratio change. Multi-image compositions are user-arranged — leave them alone.
+ */
+function relayoutSingleHero(project: Project): Project {
+  if (project.scene !== 'beautify' || project.mode !== 'free') return project;
+  if (project.freePlacementItems.length !== 1) return project;
+  const hero = heroLayout(project, project.freePlacementItems[0]!);
+  return { ...project, freePlacementItems: [hero] };
+}
+
+export interface ProjectStore {
   project: Project | null;
   layouts: Layout[];
   styles: StyleTheme[];
@@ -232,6 +283,8 @@ function gridSlotPct(
   removeTextOverlay: (id: string) => void;
 
   updateExportConfig: (patch: Partial<ExportConfig>) => void;
+  /** ticket 04: beautify canvas padding, % per side (0–30); relayouts a single hero image. */
+  setBeautifyPadding: (pct: number) => void;
 
   // Undo transaction API
   beginTransaction: () => void;
@@ -402,25 +455,14 @@ export const useProjectStore = create(
         // in the same set() so one undo removes both asset and placement.
         if (prev.scene === 'beautify' && prev.mode === 'free') {
           const aspect = asset.height ? asset.width / asset.height : 1;
-          const [editW, editH] = editingCanvasSize(prev.exportConfig);
-          const canvasAspect = editW / editH;
           const isFirst = freePlacementItems.length === 0;
-          // First image: hero size — 76% wide (~12% padding each side), centered.
-          // Height is % of canvas height, so convert via canvasAspect (see addFreeItem).
-          // Tall images cap at 76% height and shrink width to keep image aspect.
-          let width = isFirst ? 76 : 30;
-          let height = (width * canvasAspect) / aspect;
-          if (isFirst && height > 76) {
-            height = 76;
-            width = (height * aspect) / canvasAspect;
-          }
-          const item: FreePlacementItem = {
+          let item: FreePlacementItem = {
             id: generateId(),
             photoAssetId: asset.id,
-            x: Math.max(0, 50 - width / 2),
-            y: Math.max(0, 50 - height / 2),
-            width,
-            height,
+            x: 0,
+            y: 0,
+            width: 30,
+            height: 30,
             rotation: 0,
             zIndex: freePlacementItems.length,
             fillMode: 'cover',
@@ -430,6 +472,29 @@ export const useProjectStore = create(
             shadowOverride: null,
             cornerRadiusOverride: null,
           };
+          // Project as it will look after this add — so 'auto' resolves against
+          // the new first image (empty canvas would otherwise fall back to 4:3).
+          const projected: Project = {
+            ...prev,
+            photoAssets: [...prev.photoAssets, asset],
+            freePlacementItems: [...freePlacementItems, item],
+          };
+          if (isFirst) {
+            // First image: hero layout — spans (100 − 2×padding)%, centered.
+            item = heroLayout(projected, item);
+          } else {
+            const [editW, editH] = projectEditingSize(projected);
+            const canvasAspect = editW / editH;
+            const width = 30;
+            const height = (width * canvasAspect) / aspect;
+            item = {
+              ...item,
+              width,
+              height,
+              x: Math.max(0, 50 - width / 2),
+              y: Math.max(0, 50 - height / 2),
+            };
+          }
           freePlacementItems = [...freePlacementItems, item];
         }
         return {
@@ -565,7 +630,7 @@ export const useProjectStore = create(
         // convert using the canvas's own w/h ratio (a 30%-wide square on a 16:9
         // canvas is NOT 30% tall; it's 30% × (16/9) % tall).
         const width = 30;
-        const [editW, editH] = editingCanvasSize(prev.exportConfig);
+        const [editW, editH] = projectEditingSize(prev);
         const canvasAspect = editW / editH;
         const height = (width * canvasAspect) / aspect;
         const x = at?.x ?? Math.max(0, 50 - width / 2);
@@ -603,7 +668,7 @@ export const useProjectStore = create(
         const prev = state.project;
         if (!prev) return state;
         const next = pushUndo(state);
-        const [editW, editH] = editingCanvasSize(prev.exportConfig);
+        const [editW, editH] = projectEditingSize(prev);
         const canvasAspect = editW / editH;
         const items = prev.photoAssets.map((asset, i) => {
           const aspect = asset.height ? asset.width / asset.height : 1;
@@ -689,18 +754,19 @@ export const useProjectStore = create(
       set((state) => {
         if (!state.project) return state;
         const next = pushUndo(state);
-        return {
-          ...next,
-          project: {
-            ...state.project,
-            freePlacementItems: state.project.freePlacementItems.map((i) =>
-              i.id === id
-                ? { ...i, photoAssetId: assetId, adjustment: { ...DEFAULT_ADJUSTMENT } }
-                : i,
-            ),
-            updatedAt: Date.now(),
-          },
+        let project: Project = {
+          ...state.project,
+          freePlacementItems: state.project.freePlacementItems.map((i) =>
+            i.id === id
+              ? { ...i, photoAssetId: assetId, adjustment: { ...DEFAULT_ADJUSTMENT } }
+              : i,
+          ),
+          updatedAt: Date.now(),
         };
+        // ticket 04: single-image beautify — 'auto' canvas ratio follows the new
+        // image (derived at render), so re-fit + re-center the hero to match.
+        project = relayoutSingleHero(project);
+        return { ...next, project };
       });
     },
 
@@ -851,14 +917,34 @@ export const useProjectStore = create(
       set((state) => {
         if (!state.project) return state;
         const next = pushUndo(state);
-        return {
-          ...next,
-          project: {
-            ...state.project,
-            exportConfig: { ...state.project.exportConfig, ...patch },
-            updatedAt: Date.now(),
-          },
+        let project: Project = {
+          ...state.project,
+          exportConfig: { ...state.project.exportConfig, ...patch },
+          updatedAt: Date.now(),
         };
+        // ticket 04: ratio switch reshapes the canvas — keep the single beautify
+        // hero centered with sane bounds instead of leaving stale percentages.
+        if ('aspectRatio' in patch || 'customRatio' in patch) {
+          project = relayoutSingleHero(project);
+        }
+        return { ...next, project };
+      });
+    },
+
+    setBeautifyPadding: (pct) => {
+      set((state) => {
+        const prev = state.project;
+        if (!prev) return state;
+        const clamped = Math.min(30, Math.max(0, Math.round(pct)));
+        if (prev.beautifyPadding === clamped) return state;
+        // Slider drags wrap this in beginTransaction/endTransaction → one undo step.
+        const next = pushUndo(state);
+        const project = relayoutSingleHero({
+          ...prev,
+          beautifyPadding: clamped,
+          updatedAt: Date.now(),
+        });
+        return { ...next, project };
       });
     },
 

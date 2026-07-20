@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useProjectStore } from '@/store/project';
 import { useT } from '@/i18n';
 import { exportProject, downloadBlob } from '@/engine/exporter';
-import { resolveExportSize } from '@/types';
+import { resolveExportSize, projectAutoRatio } from '@/types';
 import type { ExportResolution } from '@/types';
 
 interface Props {
@@ -33,7 +33,8 @@ export function ExportDialog({ open, onClose, canvasRef }: Props) {
   ] as const;
 
   const cfg = project.exportConfig;
-  const [w, h] = resolveExportSize(cfg);
+  // 'auto' (ticket 04): export size follows the same resolved ratio as the editing canvas
+  const [w, h] = resolveExportSize(cfg, projectAutoRatio(project));
 
   const handleExport = async () => {
     if (!project) return;
@@ -78,7 +79,7 @@ export function ExportDialog({ open, onClose, canvasRef }: Props) {
         <div className="modal-body">
           <div className="panel-field">
             <label>{t('currentRatio')}</label>
-            <div className="export-current-ratio">{cfg.aspectRatio}{cfg.aspectRatio === 'custom' && cfg.customRatio ? ` (${cfg.customRatio[0]}:${cfg.customRatio[1]})` : ''}</div>
+            <div className="export-current-ratio">{cfg.aspectRatio === 'auto' ? t('ratioAuto') : cfg.aspectRatio}{cfg.aspectRatio === 'custom' && cfg.customRatio ? ` (${cfg.customRatio[0]}:${cfg.customRatio[1]})` : ''}</div>
             <button className="btn btn-sm btn-secondary" onClick={onClose}>{t('changeRatioHint')}</button>
           </div>
 

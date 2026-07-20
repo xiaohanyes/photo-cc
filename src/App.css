@@ -1251,6 +1251,20 @@ input[type="range"]::-moz-range-thumb {
   font-weight: 600;
 }
 
+/* ticket 04: platform tag under each ratio preset (XHS / Twitter / …) */
+.ratio-preset-tag {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.62rem;
+  font-weight: 400;
+  color: var(--muted);
+  line-height: 1.2;
+}
+
+.ratio-preset.active .ratio-preset-tag {
+  color: var(--accent);
+}
+
 /* ── Art text presets ── */
 .art-presets {
   display: grid;

@@ -1,6 +1,6 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useProjectStore } from '@/store/project';
-import { useT } from '@/i18n';
+import { useT, type MsgKey } from '@/i18n';
 import type { BorderConfig, ShadowConfig, FillMode, FreePlacementItem } from '@/types';
 import { DEFAULT_ADJUSTMENT, editingCanvasSize } from '@/types';
 
@@ -13,6 +13,67 @@ interface Props {
 
 const BORDER_STYLES: BorderConfig['style'][] = ['solid', 'dashed', 'dotted', 'double'];
 const FILL_MODES: FillMode[] = ['cover', 'contain', 'stretch'];
+
+// ── Ticket 05: effect tiers ──
+// Tiers are pure presets over the existing ShadowConfig/BorderConfig structures.
+
+const CORNER_STEPS = [0, 8, 16, 24];
+
+interface ShadowTier {
+  id: 'none' | 'grounded' | 'soft' | 'float' | 'drama';
+  label: MsgKey;
+  config: ShadowConfig;
+}
+
+/** Hand-tuned tier values — each step reads as a distinct elevation. */
+const SHADOW_TIERS: ShadowTier[] = [
+  { id: 'none', label: 'tierNone', config: { offsetX: 0, offsetY: 0, blur: 0, spread: 0, color: 'rgba(0,0,0,0)' } },
+  // Tight, dark contact shadow — the photo sits on the surface.
+  { id: 'grounded', label: 'shadowGrounded', config: { offsetX: 0, offsetY: 2, blur: 4, spread: 0, color: 'rgba(0,0,0,0.5)' } },
+  // Gentle diffuse halo — the classic card look.
+  { id: 'soft', label: 'shadowSoft', config: { offsetX: 0, offsetY: 8, blur: 24, spread: 0, color: 'rgba(0,0,0,0.22)' } },
+  // Larger drop with negative spread — clearly lifted off the canvas.
+  { id: 'float', label: 'shadowFloat', config: { offsetX: 0, offsetY: 18, blur: 40, spread: -6, color: 'rgba(0,0,0,0.35)' } },
+  // Long, deep and dark — poster-grade drama.
+  { id: 'drama', label: 'shadowDrama', config: { offsetX: 0, offsetY: 32, blur: 64, spread: -10, color: 'rgba(0,0,0,0.55)' } },
+];
+
+interface BorderPreset {
+  id: 'none' | 'thinWhite' | 'thinBlack';
+  label: MsgKey;
+  config: BorderConfig;
+}
+
+const BORDER_PRESETS: BorderPreset[] = [
+  { id: 'none', label: 'tierNone', config: { width: 0, color: '#ffffff', style: 'solid' } },
+  { id: 'thinWhite', label: 'strokeThinWhite', config: { width: 3, color: '#ffffff', style: 'solid' } },
+  { id: 'thinBlack', label: 'strokeThinBlack', config: { width: 3, color: '#000000', style: 'solid' } },
+];
+
+function isNoShadow(s: ShadowConfig): boolean {
+  return s.blur <= 0 && s.spread <= 0 && s.offsetX === 0 && s.offsetY === 0;
+}
+
+function shadowTierId(eff: ShadowConfig): ShadowTier['id'] | 'custom' {
+  if (isNoShadow(eff)) return 'none';
+  const hit = SHADOW_TIERS.find((tier) => tier.id !== 'none'
+    && eff.offsetX === tier.config.offsetX && eff.offsetY === tier.config.offsetY
+    && eff.blur === tier.config.blur && eff.spread === tier.config.spread
+    && eff.color === tier.config.color);
+  return hit ? hit.id : 'custom';
+}
+
+function borderPresetId(eff: BorderConfig): BorderPreset['id'] | 'custom' {
+  if (eff.width === 0) return 'none';
+  const hit = BORDER_PRESETS.find((p) => p.id !== 'none'
+    && eff.width === p.config.width && eff.style === p.config.style
+    && eff.color.toLowerCase() === p.config.color);
+  return hit ? hit.id : 'custom';
+}
+
+function isTransparent(c: string): boolean {
+  return c === 'transparent' || /rgba\([^)]*,\s*0\s*\)/.test(c);
+}
 
 export function SlotInspectorPanel({ id, mode, onClose }: Props) {
   const t = useT();
@@ -29,6 +90,8 @@ export function SlotInspectorPanel({ id, mode, onClose }: Props) {
   const sendBackward = useProjectStore((s) => s.sendBackward);
   const replaceFreeItemWithAsset = useProjectStore((s) => s.replaceFreeItemWithAsset); // ticket 02
   const replaceInputRef = useRef<HTMLInputElement>(null);
+
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   if (!project) return null;
 
@@ -64,6 +127,31 @@ export function SlotInspectorPanel({ id, mode, onClose }: Props) {
   const setCornerRadius = (r: number | null) => {
     if (mode === 'slot') updateSlotCornerRadiusOverride(id, r);
     else updateFreeItem(id, { cornerRadiusOverride: r });
+  };
+
+  // Effective values: override if set, otherwise the style theme defaults.
+  // Tier chips match against these so theme-provided looks light up too.
+  const effShadow = shadow ?? styleTheme.slotShadow;
+  const effBorder = border ?? styleTheme.slotBorder;
+  const effCorner = cornerRadius ?? styleTheme.cornerRadius;
+  const activeShadowTier = shadowTierId(effShadow);
+  const activeBorderPreset = borderPresetId(effBorder);
+
+  /** Fine-tune from the Advanced section; keeps tier structure untouched. */
+  const editShadow = (patch: Partial<ShadowConfig>) => {
+    const base = { ...effShadow };
+    // Editing geometry of an invisible shadow would show nothing — give it ink.
+    if (patch.color === undefined && isTransparent(base.color)) base.color = 'rgba(0,0,0,0.35)';
+    setShadow({ ...base, ...patch });
+  };
+  const editBorder = (patch: Partial<BorderConfig>) => {
+    setBorder({ ...effBorder, ...patch });
+  };
+  const pickCustomBorder = () => {
+    // Entering custom from "none" needs a visible starting point.
+    if (effBorder.width === 0) setBorder({ width: 3, color: '#007aff', style: 'solid' });
+    else if (!border) setBorder({ ...effBorder });
+    setAdvancedOpen(true);
   };
 
   const handleRemove = () => {
@@ -178,74 +266,117 @@ export function SlotInspectorPanel({ id, mode, onClose }: Props) {
         </section>
 
         <section className="panel-section">
-          <div className="panel-section-title">{t('cornerOverride')}</div>
-          <label className="panel-checkbox">
-            <input type="checkbox" checked={cornerRadius !== null}
-              onChange={(e) => setCornerRadius(e.target.checked ? 0 : null)} />
-            <span>{t('enable')}</span>
-          </label>
-          {cornerRadius !== null && (
-            <Slider label={t('cornerPx')} min={0} max={100} step={1} value={cornerRadius}
-              onChange={(v) => setCornerRadius(v)} />
-          )}
+          <div className="panel-section-title">
+            <span>{t('cornerSection')}</span>
+            {cornerRadius !== null && (
+              <button className="panel-reset-link" onClick={() => setCornerRadius(null)}>
+                {t('followTheme')}
+              </button>
+            )}
+          </div>
+          <div className="tier-chips tier-chips-4">
+            {CORNER_STEPS.map((r) => (
+              <button key={r}
+                className={`tier-chip ${effCorner === r ? 'active' : ''}`}
+                onClick={() => setCornerRadius(r)}>
+                {r}
+              </button>
+            ))}
+          </div>
+          <Slider label={t('cornerPx')} min={0} max={100} step={1} value={effCorner}
+            onChange={(v) => setCornerRadius(v)} />
         </section>
 
         <section className="panel-section">
           <div className="panel-section-title">
-            <span>{t('borderOverride')}</span>
-            <input type="checkbox" checked={border !== null}
-              onChange={(e) => setBorder(e.target.checked
-                ? { width: 2, color: '#007aff', style: 'solid' }
-                : null)} />
+            <span>{t('shadowSection')}</span>
+            {shadow !== null && (
+              <button className="panel-reset-link" onClick={() => setShadow(null)}>
+                {t('followTheme')}
+              </button>
+            )}
           </div>
-          {border && (
-            <>
-              <Slider label={t('borderWidth')} min={0} max={20} step={1} value={border.width}
-                onChange={(v) => setBorder({ ...border, width: v })} />
-              <div className="panel-row-2">
-                <div className="panel-field">
-                  <label>{t('color')}</label>
-                  <input type="color" value={border.color}
-                    onChange={(e) => setBorder({ ...border, color: e.target.value })} />
-                </div>
-                <div className="panel-field">
-                  <label>{t('borderStyle')}</label>
-                  <select value={border.style}
-                    onChange={(e) => setBorder({ ...border, style: e.target.value as BorderConfig['style'] })}>
-                    {BORDER_STYLES.map((bs) => <option key={bs} value={bs}>{bs}</option>)}
-                  </select>
-                </div>
-              </div>
-            </>
-          )}
+          <div className="tier-chips tier-chips-3">
+            {SHADOW_TIERS.map((tier) => (
+              <button key={tier.id}
+                className={`tier-chip ${activeShadowTier === tier.id ? 'active' : ''}`}
+                onClick={() => setShadow({ ...tier.config })}>
+                {t(tier.label)}
+              </button>
+            ))}
+            {activeShadowTier === 'custom' && (
+              <button className="tier-chip active" onClick={() => setAdvancedOpen(true)}>
+                {t('tierCustom')}
+              </button>
+            )}
+          </div>
         </section>
 
         <section className="panel-section">
           <div className="panel-section-title">
-            <span>{t('shadowOverride')}</span>
-            <input type="checkbox" checked={shadow !== null}
-              onChange={(e) => setShadow(e.target.checked
-                ? { offsetX: 0, offsetY: 4, blur: 12, spread: 0, color: 'rgba(0,0,0,0.3)' }
-                : null)} />
+            <span>{t('strokeSection')}</span>
+            {border !== null && (
+              <button className="panel-reset-link" onClick={() => setBorder(null)}>
+                {t('followTheme')}
+              </button>
+            )}
           </div>
-          {shadow && (
+          <div className="tier-chips tier-chips-4">
+            {BORDER_PRESETS.map((p) => (
+              <button key={p.id}
+                className={`tier-chip ${activeBorderPreset === p.id ? 'active' : ''}`}
+                onClick={() => setBorder({ ...p.config })}>
+                {t(p.label)}
+              </button>
+            ))}
+            <button className={`tier-chip ${activeBorderPreset === 'custom' ? 'active' : ''}`}
+              onClick={pickCustomBorder}>
+              {t('tierCustom')}
+            </button>
+          </div>
+        </section>
+
+        <section className="panel-section">
+          <button className="panel-advanced-toggle" onClick={() => setAdvancedOpen(!advancedOpen)}>
+            <span>{t('advanced')}</span>
+            <span>{advancedOpen ? '▾' : '▸'}</span>
+          </button>
+          {advancedOpen && (
             <>
+              <div className="panel-subsection-title">{t('shadowSection')}</div>
               <div className="panel-row-2">
-                <NumberField label={t('offsetX')} value={shadow.offsetX}
-                  onChange={(v) => setShadow({ ...shadow, offsetX: v })} />
-                <NumberField label={t('offsetY')} value={shadow.offsetY}
-                  onChange={(v) => setShadow({ ...shadow, offsetY: v })} />
+                <NumberField label={t('offsetX')} value={effShadow.offsetX}
+                  onChange={(v) => editShadow({ offsetX: v })} />
+                <NumberField label={t('offsetY')} value={effShadow.offsetY}
+                  onChange={(v) => editShadow({ offsetY: v })} />
               </div>
               <div className="panel-row-2">
-                <NumberField label={t('blur')} value={shadow.blur}
-                  onChange={(v) => setShadow({ ...shadow, blur: Math.max(0, v) })} />
-                <NumberField label={t('spread')} value={shadow.spread}
-                  onChange={(v) => setShadow({ ...shadow, spread: v })} />
+                <NumberField label={t('blur')} value={effShadow.blur}
+                  onChange={(v) => editShadow({ blur: Math.max(0, v) })} />
+                <NumberField label={t('spread')} value={effShadow.spread}
+                  onChange={(v) => editShadow({ spread: v })} />
               </div>
               <div className="panel-field">
                 <label>{t('color')}</label>
-                <input type="color" value={normalizeColor(shadow.color)}
-                  onChange={(e) => setShadow({ ...shadow, color: e.target.value })} />
+                <input type="color" value={normalizeColor(effShadow.color)}
+                  onChange={(e) => editShadow({ color: e.target.value })} />
+              </div>
+              <div className="panel-subsection-title">{t('strokeSection')}</div>
+              <Slider label={t('borderWidth')} min={0} max={20} step={1} value={effBorder.width}
+                onChange={(v) => editBorder({ width: v })} />
+              <div className="panel-row-2">
+                <div className="panel-field">
+                  <label>{t('color')}</label>
+                  <input type="color" value={normalizeColor(effBorder.color)}
+                    onChange={(e) => editBorder({ color: e.target.value })} />
+                </div>
+                <div className="panel-field">
+                  <label>{t('borderStyle')}</label>
+                  <select value={effBorder.style}
+                    onChange={(e) => editBorder({ style: e.target.value as BorderConfig['style'] })}>
+                    {BORDER_STYLES.map((bs) => <option key={bs} value={bs}>{bs}</option>)}
+                  </select>
+                </div>
               </div>
             </>
           )}

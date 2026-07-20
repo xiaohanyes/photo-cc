@@ -111,14 +111,10 @@ const zh = {
   brightness: '亮度',
   contrast: '对比度',
   saturation: '饱和度',
-  cornerOverride: '圆角覆写',
-  enable: '启用',
   cornerPx: '圆角 px',
-  borderOverride: '边框覆写',
   borderWidth: '粗细',
   color: '颜色',
   borderStyle: '样式',
-  shadowOverride: '阴影覆写',
   offsetX: 'X偏移',
   offsetY: 'Y偏移',
   spread: '扩散',
@@ -162,6 +158,20 @@ const zh = {
   canvasSizeHint: '编辑时按 1080 短边渲染，导出按所选分辨率',
 
   replacePhoto: '替换图片', // ticket 02
+  // ticket 05
+  cornerSection: '圆角',
+  shadowSection: '阴影',
+  strokeSection: '描边',
+  tierNone: '无',
+  tierCustom: '自定义',
+  shadowGrounded: '贴地',
+  shadowSoft: '柔和',
+  shadowFloat: '悬浮',
+  shadowDrama: '戏剧',
+  strokeThinWhite: '细白',
+  strokeThinBlack: '细黑',
+  advanced: '高级',
+  followTheme: '跟随风格',
 } as const;
 
 export type MsgKey = keyof typeof zh;
@@ -263,14 +273,10 @@ const en: Record<MsgKey, string> = {
   brightness: 'Brightness',
   contrast: 'Contrast',
   saturation: 'Saturation',
-  cornerOverride: 'Corner Radius',
-  enable: 'Enable',
   cornerPx: 'Radius px',
-  borderOverride: 'Border',
   borderWidth: 'Width',
   color: 'Color',
   borderStyle: 'Style',
-  shadowOverride: 'Shadow',
   offsetX: 'Offset X',
   offsetY: 'Offset Y',
   spread: 'Spread',
@@ -314,6 +320,20 @@ const en: Record<MsgKey, string> = {
   canvasSizeHint: 'Edits render at 1080 short edge; export uses selected resolution',
 
   replacePhoto: 'Replace Photo', // ticket 02
+  // ticket 05
+  cornerSection: 'Corners',
+  shadowSection: 'Shadow',
+  strokeSection: 'Stroke',
+  tierNone: 'None',
+  tierCustom: 'Custom',
+  shadowGrounded: 'Grounded',
+  shadowSoft: 'Soft',
+  shadowFloat: 'Floating',
+  shadowDrama: 'Dramatic',
+  strokeThinWhite: 'White',
+  strokeThinBlack: 'Black',
+  advanced: 'Advanced',
+  followTheme: 'Theme',
 };
 
 const dicts: Record<Lang, Record<MsgKey, string>> = { zh, en };

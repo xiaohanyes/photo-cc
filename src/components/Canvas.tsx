@@ -116,6 +116,11 @@ export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
         >
         {project.mode === 'free' ? (
           <>
+            {project.scene === 'beautify' &&
+              project.freePlacementItems.length === 0 &&
+              project.textOverlays.length === 0 && (
+                <div className="beautify-empty-hint">{t('beautifyEmptyHint')}</div>
+              )}
             {project.freePlacementItems
               .slice()
               .sort((a, b) => a.zIndex - b.zIndex)

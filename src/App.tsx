@@ -157,6 +157,10 @@ function App() {
   }
 
   const mode = project?.mode ?? 'grid';
+  // Beautify keeps the workspace clean: layers only matter once stacking is possible
+  const showLayerPanel =
+    mode === 'free' &&
+    !(project?.scene === 'beautify' && (project?.freePlacementItems.length ?? 0) < 2);
 
   return (
     <div className="editor">
@@ -179,7 +183,7 @@ function App() {
             onAddLabel={handleAddLabel}
           />
         </div>
-        {mode === 'free' && (
+        {showLayerPanel && (
           <LayerPanel
             selectedId={selection?.kind === 'free' ? selection.id : null}
             onSelect={(id) => setSelection({ kind: 'free', id })}

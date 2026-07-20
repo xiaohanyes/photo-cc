@@ -55,6 +55,7 @@ const zh = {
   selectTemplateFirst: '请先选择模板',
   templateDataError: '模板数据异常',
   slotPlaceholder: '点击或拖放照片到此处',
+  beautifyEmptyHint: '拖入图片，或点击左侧「上传照片」开始',
 
   addText: '添加文字',
   addLabel: '添加标签',
@@ -204,6 +205,7 @@ const en: Record<MsgKey, string> = {
   selectTemplateFirst: 'Select a template first',
   templateDataError: 'Template data error',
   slotPlaceholder: 'Click or drop a photo here',
+  beautifyEmptyHint: 'Drop an image here, or click "Upload Photos" to start',
 
   addText: 'Add Text',
   addLabel: 'Add Label',

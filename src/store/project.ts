@@ -104,17 +104,23 @@ function migrateProject(raw: Project): Project {
   return out;
 }
 
+/** Default canvas background for new beautify projects — never start on a blank white board. */
+const BEAUTIFY_DEFAULT_BG = 'linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #7367f0 100%)';
+
 function createProject(layoutId: string, styleId: string, scene: Scene = 'collage'): Project {
   const layout = builtinLayouts.find((l) => l.id === layoutId);
   if (!layout) throw new Error(`Layout not found: ${layoutId}`);
+  const beautify = scene === 'beautify';
   return {
     id: generateId(),
     scene,
-    mode: layout.type === 'freeform' ? 'freeform' : 'grid',
+    mode: beautify ? 'free' : layout.type === 'freeform' ? 'freeform' : 'grid',
     layoutId,
     styleId,
-    customBackground: null,
-    slots: layout.slots.map((slot) => ({
+    customBackground: beautify ? BEAUTIFY_DEFAULT_BG : null,
+    slots: beautify
+      ? []
+      : layout.slots.map((slot) => ({
       slotId: slot.id,
       photoAssetId: null,
       adjustment: { ...DEFAULT_ADJUSTMENT },
@@ -388,13 +394,50 @@ export const useProjectStore = create(
 
     addPhotoAsset: (asset) => {
       set((state) => {
-        if (!state.project) return state;
+        const prev = state.project;
+        if (!prev) return state;
         const next = pushUndo(state);
+        let freePlacementItems = prev.freePlacementItems;
+        // Beautify: uploaded/dropped photos land on the canvas immediately,
+        // in the same set() so one undo removes both asset and placement.
+        if (prev.scene === 'beautify' && prev.mode === 'free') {
+          const aspect = asset.height ? asset.width / asset.height : 1;
+          const [editW, editH] = editingCanvasSize(prev.exportConfig);
+          const canvasAspect = editW / editH;
+          const isFirst = freePlacementItems.length === 0;
+          // First image: hero size — 76% wide (~12% padding each side), centered.
+          // Height is % of canvas height, so convert via canvasAspect (see addFreeItem).
+          // Tall images cap at 76% height and shrink width to keep image aspect.
+          let width = isFirst ? 76 : 30;
+          let height = (width * canvasAspect) / aspect;
+          if (isFirst && height > 76) {
+            height = 76;
+            width = (height * aspect) / canvasAspect;
+          }
+          const item: FreePlacementItem = {
+            id: generateId(),
+            photoAssetId: asset.id,
+            x: Math.max(0, 50 - width / 2),
+            y: Math.max(0, 50 - height / 2),
+            width,
+            height,
+            rotation: 0,
+            zIndex: freePlacementItems.length,
+            fillMode: 'cover',
+            lockAspectRatio: false,
+            adjustment: { ...DEFAULT_ADJUSTMENT },
+            borderOverride: null,
+            shadowOverride: null,
+            cornerRadiusOverride: null,
+          };
+          freePlacementItems = [...freePlacementItems, item];
+        }
         return {
           ...next,
           project: {
-            ...state.project,
-            photoAssets: [...state.project.photoAssets, asset],
+            ...prev,
+            photoAssets: [...prev.photoAssets, asset],
+            freePlacementItems,
             updatedAt: Date.now(),
           },
         };

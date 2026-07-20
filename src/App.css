@@ -276,6 +276,25 @@
   pointer-events: none;
 }
 
+/* ── Beautify empty-state hint ──
+   Lives inside the logical-size .canvas-viewport (1080px short edge),
+   so the font size is in logical px and scales with the canvas. */
+.beautify-empty-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px;
+  text-align: center;
+  font-size: 32px;
+  color: var(--text);
+  opacity: 0.75;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  user-select: none;
+}
+
 .text-overlay {
   z-index: 10;
   user-select: none;
@@ -933,7 +952,8 @@ input[type="range"]::-moz-range-thumb {
    these CSS rules strip out drag handles and active-state outlines so they
    don't appear in the exported image. */
 [data-exporting] .free-handle,
-[data-exporting] .text-handle {
+[data-exporting] .text-handle,
+[data-exporting] .beautify-empty-hint {
   display: none !important;
 }
 

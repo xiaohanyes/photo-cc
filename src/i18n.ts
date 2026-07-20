@@ -185,6 +185,13 @@ const zh = {
   bgTabLinear: '线性', // ticket 06
   bgTabPattern: '图案', // ticket 06
   comingSoon: '即将上线', // ticket 06
+  // port 04
+  saveStatusSaved: '已保存',
+  saveStatusSaving: '保存中…',
+  saveStatusUnsaved: '未保存',
+  autoSaveTip: '自动保存到浏览器',
+  photoInUseTip: '已在画布中使用，先从画布移除才能删除',
+  deletePhotoAssetTip: '删除素材',
 } as const;
 
 export type MsgKey = keyof typeof zh;
@@ -360,6 +367,13 @@ const en: Record<MsgKey, string> = {
   bgTabLinear: 'Linear', // ticket 06
   bgTabPattern: 'Pattern', // ticket 06
   comingSoon: 'Coming soon', // ticket 06
+  // port 04
+  saveStatusSaved: 'Saved',
+  saveStatusSaving: 'Saving…',
+  saveStatusUnsaved: 'Unsaved',
+  autoSaveTip: 'Auto-saved to your browser',
+  photoInUseTip: 'In use on canvas — remove it from the canvas first',
+  deletePhotoAssetTip: 'Delete photo',
 };
 
 const dicts: Record<Lang, Record<MsgKey, string>> = { zh, en };

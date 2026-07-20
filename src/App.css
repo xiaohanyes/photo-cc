@@ -149,6 +149,31 @@
   color: var(--text-dim);
 }
 
+/* port 04: auto-save badge next to the project title */
+.toolbar-save-status {
+  font-size: 0.75rem;
+  padding: 1px 8px;
+  margin-left: 0.5rem;
+  border-radius: 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: var(--text-dim);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.toolbar-save-status.is-saved {
+  color: var(--accent);
+  background: var(--accent-bg);
+  border-color: transparent;
+}
+
+.toolbar-save-status.is-unsaved {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
 .toolbar-actions {
   display: flex;
   gap: 0.5rem;
@@ -216,12 +241,41 @@
   border-radius: 4px;
   overflow: hidden;
   border: 1px solid var(--border);
+  position: relative; /* port 04: anchors the delete button */
 }
 
 .photo-thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* port 04: delete button for photo assets not referenced on the canvas */
+.photo-delete-btn {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.photo-thumb:hover .photo-delete-btn {
+  display: flex;
+}
+
+.photo-delete-btn:hover {
+  background: var(--danger);
 }
 
 /* Canvas */

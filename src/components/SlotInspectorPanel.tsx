@@ -411,6 +411,10 @@ function Slider({
 }: {
   label: string; min: number; max: number; step: number; value: number; onChange: (v: number) => void;
 }) {
+  // port 04: one undo snapshot per drag; the store's debounced IndexedDB save
+  // then lands once after release — save timing is "on mouse up", as remote.
+  const beginTransaction = useProjectStore((s) => s.beginTransaction);
+  const endTransaction = useProjectStore((s) => s.endTransaction);
   return (
     <div className="panel-field">
       <div className="panel-slider-header">
@@ -424,6 +428,9 @@ function Slider({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
+        onPointerDown={beginTransaction}
+        onPointerUp={endTransaction}
+        onPointerCancel={endTransaction}
       />
     </div>
   );

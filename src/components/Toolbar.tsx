@@ -21,6 +21,7 @@ export function Toolbar({ onOpenExport, onOpenCanvasSize }: Props) {
   const resetProject = useProjectStore((s) => s.resetProject);
   const mode = useProjectStore((s) => s.project?.mode ?? 'grid');
   const scene = useProjectStore((s) => s.project?.scene ?? 'collage');
+  const saveStatus = useProjectStore((s) => s.saveStatus); // port 04
   const setMode = useProjectStore((s) => s.setMode);
   const projectName = useProjectStore((s) =>
     s.project ? `${t('project')} ${s.project.id.slice(0, 8)}` : '',
@@ -32,6 +33,13 @@ export function Toolbar({ onOpenExport, onOpenCanvasSize }: Props) {
     freeform: t('modeFreeform'),
     free: t('modeFree'),
   };
+
+  // port 04: auto-save badge follows the store's IndexedDB save lifecycle
+  const saveStatusLabels = {
+    saved: `✓ ${t('saveStatusSaved')}`,
+    saving: `⟳ ${t('saveStatusSaving')}`,
+    unsaved: t('saveStatusUnsaved'),
+  } as const;
 
   const handleImportClick = () => {
     fileInputRef.current?.click();
@@ -52,6 +60,12 @@ export function Toolbar({ onOpenExport, onOpenCanvasSize }: Props) {
   return (
     <div className="toolbar">
       <span className="toolbar-title">{projectName}</span>
+      <span
+        className={`toolbar-save-status is-${saveStatus}`}
+        title={t('autoSaveTip')}
+      >
+        {saveStatusLabels[saveStatus]}
+      </span>
       {scene === 'collage' && (
         <div className="toolbar-mode">
           <span className="toolbar-mode-label">{t('mode')}</span>

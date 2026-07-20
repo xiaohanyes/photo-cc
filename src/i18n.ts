@@ -180,6 +180,11 @@ const zh = {
   platTwitter: '推特',
   platInstagram: 'Instagram',
   platTiktok: '抖音',
+  bgTabSmart: '智能', // ticket 06
+  bgTabMesh: '弥散', // ticket 06
+  bgTabLinear: '线性', // ticket 06
+  bgTabPattern: '图案', // ticket 06
+  comingSoon: '即将上线', // ticket 06
 } as const;
 
 export type MsgKey = keyof typeof zh;
@@ -350,6 +355,11 @@ const en: Record<MsgKey, string> = {
   platTwitter: 'Twitter',
   platInstagram: 'Instagram',
   platTiktok: 'TikTok',
+  bgTabSmart: 'Smart', // ticket 06
+  bgTabMesh: 'Mesh', // ticket 06
+  bgTabLinear: 'Linear', // ticket 06
+  bgTabPattern: 'Pattern', // ticket 06
+  comingSoon: 'Coming soon', // ticket 06
 };
 
 const dicts: Record<Lang, Record<MsgKey, string>> = { zh, en };
@@ -392,6 +402,15 @@ const DATA_EN: Record<string, string> = {
   日落: 'Sunset', 海洋: 'Ocean', 森林: 'Forest', 薰衣草: 'Lavender', 蜜桃: 'Peach',
   薄荷: 'Mint', 玫瑰金: 'Rose Gold', 深紫: 'Violet', 暖阳: 'Warm Sun', 星辰: 'Starry',
   奶茶: 'Milk Tea', 极光: 'Aurora',
+  // linear gradients (ticket 06)
+  晨雾: 'Morning Mist', 樱花: 'Sakura', 珊瑚: 'Coral', 黄昏: 'Dusk',
+  熔岩: 'Lava', 北极: 'Arctic', 石墨: 'Graphite', 午夜: 'Midnight',
+  // mesh gradients (ticket 06)
+  云霞: 'Rosy Clouds', 蜜桃汽水: 'Peach Soda', 青屿: 'Misty Isle', 香芋: 'Taro',
+  极地: 'Polar', 春日: 'Spring Day', 柑橘: 'Citrus', 糖果: 'Candy',
+  薄雾: 'Haze', 拿铁: 'Latte', 森雾: 'Forest Mist', 珊瑚海: 'Coral Sea',
+  霞光: 'Afterglow', 曙光: 'Dawn', 鸢尾: 'Iris', 暮色: 'Twilight',
+  星云: 'Nebula', 深海: 'Deep Sea', 孔雀: 'Peacock', 夜幕: 'Nightfall',
   // art text presets (label + full name)
   霓虹: 'Neon', 立体: '3D', 火焰: 'Fire', 冰晶: 'Ice', 粗黑: 'Bold',
   霓虹发光: 'Neon Glow', 复古阴影: 'Retro Shadow', 立体描边: '3D Outline',

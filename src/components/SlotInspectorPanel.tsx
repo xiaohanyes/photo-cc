@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useProjectStore } from '@/store/project';
 import { useT } from '@/i18n';
 import type { BorderConfig, ShadowConfig, FillMode, FreePlacementItem } from '@/types';
@@ -26,6 +27,8 @@ export function SlotInspectorPanel({ id, mode, onClose }: Props) {
   const removeFreeItem = useProjectStore((s) => s.removeFreeItem);
   const bringForward = useProjectStore((s) => s.bringForward);
   const sendBackward = useProjectStore((s) => s.sendBackward);
+  const replaceFreeItemWithAsset = useProjectStore((s) => s.replaceFreeItemWithAsset); // ticket 02
+  const replaceInputRef = useRef<HTMLInputElement>(null);
 
   if (!project) return null;
 
@@ -67,6 +70,30 @@ export function SlotInspectorPanel({ id, mode, onClose }: Props) {
     if (mode === 'slot') removePhotoFromSlot(id);
     else removeFreeItem(id);
     onClose();
+  };
+
+  // Ticket 02: replace this image with a new file; per-image effect overrides
+  // (border/shadow/corner) survive — see replaceFreeItemWithAsset in the store.
+  const handleReplaceFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        replaceFreeItemWithAsset(id, {
+          id: crypto.randomUUID(),
+          dataUrl: reader.result as string,
+          width: img.width,
+          height: img.height,
+          fileName: file.name,
+          fileSize: file.size,
+        });
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   return (
@@ -234,6 +261,12 @@ export function SlotInspectorPanel({ id, mode, onClose }: Props) {
           </section>
         )}
 
+        {mode === 'free' && (
+          <button className="btn btn-secondary" onClick={() => replaceInputRef.current?.click()}>
+            {t('replacePhoto')}
+          </button>
+        )}
+        <input ref={replaceInputRef} type="file" accept="image/*" hidden onChange={handleReplaceFile} />
         <button className="btn btn-danger" onClick={handleRemove}>
           {mode === 'slot' ? t('removePhoto') : t('deletePhoto')}
         </button>

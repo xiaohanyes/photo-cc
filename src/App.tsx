@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useProjectStore } from '@/store/project';
+import type { PhotoAsset } from '@/types';
 import { useT } from '@/i18n';
 import { LayoutSelector } from '@/components/LayoutSelector';
 import { StyleSelector } from '@/components/StyleSelector';
@@ -16,6 +17,26 @@ import { CanvasSizeDialog } from '@/components/CanvasSizeDialog';
 import './App.css';
 
 type Phase = 'loading' | 'home' | 'collage-pick' | 'editor';
+
+/** Decode an image file into a PhotoAsset (async: FileReader + Image). Ticket 02. */
+function loadImageFile(file: File, onLoaded: (asset: PhotoAsset) => void) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      onLoaded({
+        id: crypto.randomUUID(),
+        dataUrl: reader.result as string,
+        width: img.width,
+        height: img.height,
+        fileName: file.name || 'pasted-image',
+        fileSize: file.size,
+      });
+    };
+    img.src = reader.result as string;
+  };
+  reader.readAsDataURL(file);
+}
 
 type Selection =
   | { kind: 'slot'; id: string }
@@ -115,6 +136,30 @@ function App() {
     // Beautify = 1-slot collage at engine level; real preset flow lands in M2
     init('single', 'minimal', 'beautify');
   }, [init]);
+
+  const addPhotoAsset = useProjectStore((s) => s.addPhotoAsset);
+
+  // Paste-to-import (ticket 02): clipboard images land on the canvas.
+  // From home it bootstraps a beautify project first. Focused inputs and
+  // non-image clipboard content are left to the browser's default paste.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      if (phase !== 'home' && phase !== 'editor') return;
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return;
+      const files = Array.from(e.clipboardData?.items ?? [])
+        .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+        .map((item) => item.getAsFile())
+        .filter((f): f is File => f !== null);
+      if (files.length === 0) return; // non-image paste: no side effects
+      e.preventDefault();
+      if (phase === 'home') startBeautify(); // sync init; assets land after decode
+      for (const file of files) loadImageFile(file, addPhotoAsset);
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, [phase, startBeautify, addPhotoAsset]);
 
   if (phase === 'loading') {
     return <div className="loading">{t('loading')}</div>;

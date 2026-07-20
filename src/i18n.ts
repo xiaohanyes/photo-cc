@@ -160,6 +160,8 @@ const zh = {
   editCanvas: '编辑画布：',
   exportSizeLabel: '导出尺寸：',
   canvasSizeHint: '编辑时按 1080 短边渲染，导出按所选分辨率',
+
+  replacePhoto: '替换图片', // ticket 02
 } as const;
 
 export type MsgKey = keyof typeof zh;
@@ -310,6 +312,8 @@ const en: Record<MsgKey, string> = {
   editCanvas: 'Edit canvas: ',
   exportSizeLabel: 'Export size: ',
   canvasSizeHint: 'Edits render at 1080 short edge; export uses selected resolution',
+
+  replacePhoto: 'Replace Photo', // ticket 02
 };
 
 const dicts: Record<Lang, Record<MsgKey, string>> = { zh, en };

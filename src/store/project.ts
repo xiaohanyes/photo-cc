@@ -222,6 +222,7 @@ function gridSlotPct(
   removeFreeItem: (id: string) => void;
   updateFreeItem: (id: string, patch: Partial<FreePlacementItem>) => void;
   replaceFreeItemPhoto: (id: string, assetId: string) => void;
+  replaceFreeItemWithAsset: (id: string, asset: PhotoAsset) => void;
   bringForward: (id: string) => void;
   sendBackward: (id: string) => void;
   reorderFreeItems: (orderedIds: string[]) => void;
@@ -696,6 +697,31 @@ export const useProjectStore = create(
             freePlacementItems: state.project.freePlacementItems.map((i) =>
               i.id === id
                 ? { ...i, photoAssetId: assetId, adjustment: { ...DEFAULT_ADJUSTMENT } }
+                : i,
+            ),
+            updatedAt: Date.now(),
+          },
+        };
+      });
+    },
+
+    // Ticket 02: replace a canvas image with a freshly loaded file in ONE undo step
+    // (asset registration + swap). Per-image effect overrides (border/shadow/corner
+    // radius) are untouched so a same-style batch keeps its look; adjustment
+    // (pan/zoom/color) resets because it is tied to the old image's pixels.
+    replaceFreeItemWithAsset: (id, asset) => {
+      set((state) => {
+        const prev = state.project;
+        if (!prev) return state;
+        const next = pushUndo(state);
+        return {
+          ...next,
+          project: {
+            ...prev,
+            photoAssets: [...prev.photoAssets, asset],
+            freePlacementItems: prev.freePlacementItems.map((i) =>
+              i.id === id
+                ? { ...i, photoAssetId: asset.id, adjustment: { ...DEFAULT_ADJUSTMENT } }
                 : i,
             ),
             updatedAt: Date.now(),

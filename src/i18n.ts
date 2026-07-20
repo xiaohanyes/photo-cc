@@ -138,6 +138,8 @@ const zh = {
   layers: '图层',
   noPhotos: '无照片',
   unknown: '未知',
+  layersEmpty: '暂无图层', // port 03
+  textLayer: '文字', // port 03
 
   currentRatio: '当前比例',
   changeRatioHint: '修改比例请用「画布尺寸」面板',
@@ -336,6 +338,8 @@ const en: Record<MsgKey, string> = {
   layers: 'Layers',
   noPhotos: 'No photos',
   unknown: 'Unknown',
+  layersEmpty: 'No layers yet', // port 03
+  textLayer: 'Text', // port 03
 
   currentRatio: 'Current Ratio',
   changeRatioHint: 'Use the Canvas Size panel to change ratio',

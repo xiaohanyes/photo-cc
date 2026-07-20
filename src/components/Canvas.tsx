@@ -19,6 +19,8 @@ interface CanvasProps {
   onSelectText: (id: string) => void;
   onSelectSlot: (slotId: string) => void;
   onSelectFreeItem: (id: string) => void;
+  /** port 03: id of the selected layer (free item or text) — panel→canvas sync highlight */
+  selectedId?: string | null;
 }
 
 /* View zoom bounds relative to the fit baseline (fit = 100%). Port 02. */
@@ -27,7 +29,7 @@ const MAX_USER_ZOOM = 8;
 const ZOOM_STEP = 1.25;
 
 export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
-  { onSelectText, onSelectSlot, onSelectFreeItem },
+  { onSelectText, onSelectSlot, onSelectFreeItem, selectedId = null },
   forwardedRef,
 ) {
   const t = useT();
@@ -257,49 +259,67 @@ export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
               project.textOverlays.length === 0 && (
                 <div className="beautify-empty-hint">{t('beautifyEmptyHint')}</div>
               )}
-            {project.freePlacementItems
+            {/* port 03: unified layer stack — photos and texts interleave by zIndex
+                (DOM order = stacking order for absolutely positioned siblings). */}
+            {[...project.freePlacementItems, ...project.textOverlays]
+              .sort((a, b) => a.zIndex - b.zIndex)
+              .map((layer) =>
+                'photoAssetId' in layer ? (
+                  <FreePlacementView
+                    key={layer.id}
+                    item={layer}
+                    viewportRef={viewportRef}
+                    style={style}
+                    photoAssets={project.photoAssets}
+                    onSelect={onSelectFreeItem}
+                    canvasScale={effScale}
+                    selected={selectedId === layer.id}
+                  />
+                ) : (
+                  <InteractiveTextOverlay
+                    key={layer.id}
+                    overlay={layer}
+                    viewportRef={viewportRef}
+                    onSelect={() => onSelectText(layer.id)}
+                    canvasScale={effScale}
+                    selected={selectedId === layer.id}
+                  />
+                ),
+              )}
+          </>
+        ) : (
+          <>
+            {project.slots.map((slot) => {
+              const asset = project.photoAssets.find((a) => a.id === slot.photoAssetId);
+              const slotDef = layout.slots.find((s) => s.id === slot.slotId);
+              if (!slotDef) return null;
+              return (
+                <SlotView
+                  key={slot.slotId}
+                  slot={slot}
+                  slotDef={slotDef}
+                  layout={layout}
+                  asset={asset ?? null}
+                  style={style}
+                  onSelectSlot={onSelectSlot}
+                />
+              );
+            })}
+            {project.textOverlays
               .slice()
               .sort((a, b) => a.zIndex - b.zIndex)
-              .map((item) => (
-                <FreePlacementView
-                  key={item.id}
-                  item={item}
+              .map((overlay) => (
+                <InteractiveTextOverlay
+                  key={overlay.id}
+                  overlay={overlay}
                   viewportRef={viewportRef}
-                  style={style}
-                  photoAssets={project.photoAssets}
-                  onSelect={onSelectFreeItem}
+                  onSelect={() => onSelectText(overlay.id)}
                   canvasScale={effScale}
+                  selected={selectedId === overlay.id}
                 />
               ))}
           </>
-        ) : (
-          project.slots.map((slot) => {
-            const asset = project.photoAssets.find((a) => a.id === slot.photoAssetId);
-            const slotDef = layout.slots.find((s) => s.id === slot.slotId);
-            if (!slotDef) return null;
-            return (
-              <SlotView
-                key={slot.slotId}
-                slot={slot}
-                slotDef={slotDef}
-                layout={layout}
-                asset={asset ?? null}
-                style={style}
-                onSelectSlot={onSelectSlot}
-              />
-            );
-          })
         )}
-
-        {project.textOverlays.map((overlay) => (
-          <InteractiveTextOverlay
-            key={overlay.id}
-            overlay={overlay}
-            viewportRef={viewportRef}
-            onSelect={() => onSelectText(overlay.id)}
-            canvasScale={effScale}
-          />
-        ))}
         </div>
       </div>
     </div>
@@ -477,6 +497,7 @@ function FreePlacementView({
   photoAssets,
   onSelect,
   canvasScale,
+  selected,
 }: {
   item: FreePlacementItem;
   viewportRef: React.RefObject<HTMLDivElement | null>;
@@ -484,6 +505,8 @@ function FreePlacementView({
   photoAssets: PhotoAsset[];
   onSelect: (id: string) => void;
   canvasScale: number;
+  /** port 03: selected in App state (canvas click or layer panel) — shows outline */
+  selected: boolean;
 }) {
   const updateFreeItem = useProjectStore((s) => s.updateFreeItem);
   const beginTransaction = useProjectStore((s) => s.beginTransaction);
@@ -650,7 +673,8 @@ function FreePlacementView({
         overflow: 'hidden',
         cursor: mode === 'move' ? 'grabbing' : 'grab',
         userSelect: 'none',
-        outline: mode !== 'none' ? '2px solid #007aff' : undefined,
+        // port 03: persistent outline while selected (panel↔canvas sync)
+        outline: mode !== 'none' || selected ? '2px solid var(--accent)' : undefined,
         outlineOffset: '2px',
       }}
     >
@@ -710,11 +734,14 @@ function InteractiveTextOverlay({
   viewportRef,
   onSelect,
   canvasScale,
+  selected,
 }: {
   overlay: TextOverlay;
   viewportRef: React.RefObject<HTMLDivElement | null>;
   onSelect: () => void;
   canvasScale: number;
+  /** port 03: selected in App state (canvas click or layer panel) — shows outline */
+  selected: boolean;
 }) {
   const updateTextOverlay = useProjectStore((s) => s.updateTextOverlay);
   const beginTransaction = useProjectStore((s) => s.beginTransaction);
@@ -823,7 +850,8 @@ function InteractiveTextOverlay({
         whiteSpace: 'pre-wrap',
         cursor: mode === 'none' ? 'grab' : 'grabbing',
         userSelect: 'none',
-        outline: mode !== 'none' ? '2px solid #007aff' : undefined,
+        // port 03: persistent outline while selected (panel↔canvas sync)
+        outline: mode !== 'none' || selected ? '2px solid var(--accent)' : undefined,
       }}
     >
       {overlay.content}

@@ -26,6 +26,8 @@ export interface TextOverlay {
   y: number;
   width: number; // percentage, 0 = auto-fit content
   rotation: number; // degrees
+  /** port 03: unified layer stack — shared numbering with FreePlacementItem.zIndex */
+  zIndex: number;
   style: TextStyle;
   labelPreset?: string; // preset id, only meaningful when type='label'
 }

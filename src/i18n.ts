@@ -172,6 +172,14 @@ const zh = {
   strokeThinBlack: '细黑',
   advanced: '高级',
   followTheme: '跟随风格',
+  // ticket 04
+  ratioAuto: '自动',
+  ratioAutoTag: '跟随首图',
+  canvasPadding: '内边距',
+  platXhs: '小红书',
+  platTwitter: '推特',
+  platInstagram: 'Instagram',
+  platTiktok: '抖音',
 } as const;
 
 export type MsgKey = keyof typeof zh;
@@ -334,6 +342,14 @@ const en: Record<MsgKey, string> = {
   strokeThinBlack: 'Black',
   advanced: 'Advanced',
   followTheme: 'Theme',
+  // ticket 04
+  ratioAuto: 'Auto',
+  ratioAutoTag: 'Follows image',
+  canvasPadding: 'Padding',
+  platXhs: 'XHS',
+  platTwitter: 'Twitter',
+  platInstagram: 'Instagram',
+  platTiktok: 'TikTok',
 };
 
 const dicts: Record<Lang, Record<MsgKey, string>> = { zh, en };

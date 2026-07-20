@@ -26,6 +26,8 @@ export interface Project {
   photoAssets: import('./photo').PhotoAsset[];
   canvasSize: CanvasSize;
   exportConfig: ExportConfig;
+  /** Beautify canvas padding, % of canvas per side (0–30). Undefined in collage. */
+  beautifyPadding?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -51,3 +53,6 @@ export const DEFAULT_CANVAS_SIZE: CanvasSize = {
   width: 1280,
   height: 720,
 };
+
+/** Default beautify padding: 12% per side (image spans 76% — matches Ticket 01 hero layout). */
+export const DEFAULT_BEAUTIFY_PADDING = 12;

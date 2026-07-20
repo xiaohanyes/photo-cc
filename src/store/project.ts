@@ -32,10 +32,14 @@ import { generateId } from '@/lib/id';
 import { t } from '@/i18n';
 import {
   saveProject,
-  loadProject,
-  deleteProject,
+  loadProjectById,
+  deleteProjectById,
+  listProjectMetas,
+  migrateLegacyProject,
+  defaultProjectName,
   exportProjectFile,
   parseProjectFile,
+  type ProjectMeta,
 } from '@/engine/persistence';
 
 const MAX_UNDO_DEPTH = 50;
@@ -84,6 +88,8 @@ function pushUndo(state: ProjectStore): ProjectStore {
 function migrateProject(raw: Project): Project {
   const out: Project = { ...raw };
   if (!out.scene) out.scene = 'collage';
+  // port 01: projects saved before multi-project management get a default name
+  if (!out.name) out.name = defaultProjectName(out.id);
   if (!out.mode) {
     // Heuristic: freeform layout id => freeform mode; else grid
     const layout = builtinLayouts.find((l) => l.id === out.layoutId);
@@ -153,8 +159,10 @@ function createProject(layoutId: string, styleId: string, scene: Scene = 'collag
   const layout = builtinLayouts.find((l) => l.id === layoutId);
   if (!layout) throw new Error(`Layout not found: ${layoutId}`);
   const beautify = scene === 'beautify';
+  const id = generateId();
   return {
-    id: generateId(),
+    id,
+    name: defaultProjectName(id), // port 01
     scene,
     mode: beautify ? 'free' : layout.type === 'freeform' ? 'freeform' : 'grid',
     layoutId,
@@ -280,6 +288,8 @@ function relayoutSingleHero(project: Project): Project {
 
 export interface ProjectStore {
   project: Project | null;
+  /** port 01: home-page project list (sorted by updatedAt desc). */
+  projectList: ProjectMeta[];
   layouts: Layout[];
   styles: StyleTheme[];
   labels: LabelPreset[];
@@ -337,15 +347,29 @@ export interface ProjectStore {
   canRedo: () => boolean;
 
   setProject: (project: Project) => void;
-  loadFromStorage: () => Promise<boolean>;
   exportToFile: () => void;
   importFromFile: (file: File) => Promise<void>;
-  resetProject: () => Promise<void>;
+
+  // port 01: multi-project management
+  /** Startup: migrate the legacy single-project key, then load the list. */
+  bootstrap: () => Promise<void>;
+  loadProjectList: () => Promise<void>;
+  /** Open a project from the list into the editor. */
+  switchProject: (id: string) => Promise<boolean>;
+  /** Delete a stored project (and close it if currently open). */
+  deleteProject: (id: string) => Promise<void>;
+  /** Rename any project by id; syncs the open editor if it is the same project. */
+  renameProject: (id: string, name: string) => Promise<void>;
+  /** Rename the project currently open in the editor. */
+  renameCurrentProject: (name: string) => void;
+  /** Flush-save the open project and return to the home list. */
+  closeProject: () => Promise<void>;
 }
 
 export const useProjectStore = create(
   subscribeWithSelector<ProjectStore>((set, get) => ({
     project: null,
+    projectList: [],
     layouts: builtinLayouts,
     styles: builtinStyles,
     labels: builtinLabels,
@@ -1093,15 +1117,6 @@ export const useProjectStore = create(
       set({ project: migrateProject(project), undoStack: [], redoStack: [] });
     },
 
-    loadFromStorage: async () => {
-      const saved = await loadProject();
-      if (saved) {
-        set({ project: migrateProject(saved), undoStack: [], redoStack: [] });
-        return true;
-      }
-      return false;
-    },
-
     exportToFile: () => {
       const { project } = get();
       if (!project) return;
@@ -1113,9 +1128,69 @@ export const useProjectStore = create(
       set({ project: migrateProject(project), undoStack: [], redoStack: [] });
     },
 
-    resetProject: async () => {
-      await deleteProject();
+    // port 01: multi-project management ------------------------------------
+
+    bootstrap: async () => {
+      await migrateLegacyProject();
+      await get().loadProjectList();
+    },
+
+    loadProjectList: async () => {
+      const metas = await listProjectMetas();
+      metas.sort((a, b) => b.updatedAt - a.updatedAt);
+      set({ projectList: metas });
+    },
+
+    switchProject: async (id) => {
+      const saved = await loadProjectById(id);
+      if (!saved) return false;
+      set({ project: migrateProject(saved), undoStack: [], redoStack: [] });
+      return true;
+    },
+
+    deleteProject: async (id) => {
+      await deleteProjectById(id);
+      const { project } = get();
+      if (project && project.id === id) {
+        set({ project: null, undoStack: [], redoStack: [] });
+      }
+      await get().loadProjectList();
+    },
+
+    renameProject: async (id, name) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      const { project } = get();
+      if (project && project.id === id) {
+        // Open project: rename in memory; autosave persists + refreshes the index.
+        get().renameCurrentProject(trimmed);
+      } else {
+        const saved = await loadProjectById(id);
+        if (saved) {
+          saved.name = trimmed;
+          saved.updatedAt = Date.now();
+          await saveProject(saved);
+        }
+      }
+      await get().loadProjectList();
+    },
+
+    renameCurrentProject: (name) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      set((state) => {
+        const prev = state.project;
+        if (!prev || prev.name === trimmed) return state;
+        // Not undoable (matches remote): renaming is metadata, not canvas work.
+        return { ...state, project: { ...prev, name: trimmed, updatedAt: Date.now() } };
+      });
+    },
+
+    closeProject: async () => {
+      const { project } = get();
+      if (project) await saveProject(project); // flush ahead of the debounced autosave
       set({ project: null, undoStack: [], redoStack: [] });
+      await get().loadProjectList();
     },
   })),
 );

@@ -15,6 +15,8 @@ export interface CanvasSize {
 
 export interface Project {
   id: string;
+  /** User-visible project name (port 01). Optional for legacy/.pcc data; migration fills a default. */
+  name?: string;
   scene: Scene;
   mode: ProjectMode;
   layoutId: string; // used in grid/freeform modes; ignored in free mode

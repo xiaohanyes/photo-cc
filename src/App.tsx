@@ -14,6 +14,7 @@ import { SlotInspectorPanel } from '@/components/SlotInspectorPanel';
 import { LayerPanel } from '@/components/LayerPanel';
 import { ExportDialog } from '@/components/ExportDialog';
 import { CanvasSizeDialog } from '@/components/CanvasSizeDialog';
+import { ProjectList } from '@/components/ProjectList';
 import './App.css';
 
 type Phase = 'loading' | 'home' | 'collage-pick' | 'editor';
@@ -47,7 +48,7 @@ type Selection =
 function App() {
   const t = useT();
   const project = useProjectStore((s) => s.project);
-  const loadFromStorage = useProjectStore((s) => s.loadFromStorage);
+  const bootstrap = useProjectStore((s) => s.bootstrap);
   const init = useProjectStore((s) => s.init);
   const styles = useProjectStore((s) => s.styles);
   const addTextOverlay = useProjectStore((s) => s.addTextOverlay);
@@ -66,15 +67,17 @@ function App() {
   const [selection, setSelection] = useState<Selection>(null);
   const canvasViewportRef = useRef<HTMLDivElement>(null);
 
+  // port 01: startup = migrate legacy single-project storage + load the list,
+  // then land on home. Projects are entered explicitly from the list/entries.
   useEffect(() => {
-    loadFromStorage().then((restored) => {
-      if (!restored) setPhase('home');
+    bootstrap().then(() => {
+      setPhase((p) => (p === 'loading' ? 'home' : p));
     });
-  }, [loadFromStorage]);
+  }, [bootstrap]);
 
   useEffect(() => {
     if (project) setPhase('editor');
-    else setPhase((p) => (p === 'collage-pick' ? p : 'home'));
+    else setPhase((p) => (p === 'collage-pick' || p === 'loading' ? p : 'home'));
   }, [project]);
 
   const removeTextOverlay = useProjectStore((s) => s.removeTextOverlay);
@@ -183,6 +186,7 @@ function App() {
             <p>{t('homeCollageDesc')}</p>
           </button>
         </div>
+        <ProjectList />
       </div>
     );
   }

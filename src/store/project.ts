@@ -107,7 +107,40 @@ function migrateProject(raw: Project): Project {
   if (out.scene === 'beautify' && typeof out.beautifyPadding !== 'number') {
     out.beautifyPadding = DEFAULT_BEAUTIFY_PADDING;
   }
+  // port 03: text overlays joined the unified layer stack — legacy overlays
+  // (no zIndex) are numbered above all photos, preserving their old
+  // always-on-top rendering order.
+  if (!out.textOverlays) out.textOverlays = [];
+  let z = out.freePlacementItems.reduce((m, i) => Math.max(m, i.zIndex + 1), 0);
+  out.textOverlays = out.textOverlays.map((o) =>
+    typeof o.zIndex === 'number' ? o : { ...o, zIndex: z++ },
+  );
   return out;
+}
+
+/** port 03: next zIndex on the unified layer stack (photos + text overlays). */
+function nextLayerZ(p: Project): number {
+  let max = -1;
+  for (const i of p.freePlacementItems) max = Math.max(max, i.zIndex);
+  for (const o of p.textOverlays) max = Math.max(max, o.zIndex);
+  return max + 1;
+}
+
+/**
+ * port 03: renumber both collections from a bottom→top id order.
+ * Ids missing from `orderedIds` keep their old zIndex (defensive).
+ */
+function applyLayerOrder(p: Project, orderedIds: string[]): Project {
+  const zById = new Map(orderedIds.map((id, zi) => [id, zi]));
+  return {
+    ...p,
+    freePlacementItems: p.freePlacementItems.map((i) =>
+      zById.has(i.id) ? { ...i, zIndex: zById.get(i.id)! } : i,
+    ),
+    textOverlays: p.textOverlays.map((o) =>
+      zById.has(o.id) ? { ...o, zIndex: zById.get(o.id)! } : o,
+    ),
+  };
 }
 
 /** Default canvas background for new beautify projects — never start on a blank white board. */
@@ -312,7 +345,8 @@ export interface ProjectStore {
   replaceFreeItemWithAsset: (id: string, asset: PhotoAsset) => void;
   bringForward: (id: string) => void;
   sendBackward: (id: string) => void;
-  reorderFreeItems: (orderedIds: string[]) => void;
+  /** port 03: reorder the unified layer stack (photos + texts), ids bottom→top. */
+  reorderLayers: (orderedIds: string[]) => void;
 
   addTextOverlay: () => void;
   addLabel: (presetId: string) => string;
@@ -501,7 +535,7 @@ export const useProjectStore = create(
             width: 30,
             height: 30,
             rotation: 0,
-            zIndex: freePlacementItems.length,
+            zIndex: nextLayerZ(prev), // port 03: top of the unified stack
             fillMode: 'cover',
             lockAspectRatio: false,
             adjustment: { ...DEFAULT_ADJUSTMENT },
@@ -679,7 +713,7 @@ export const useProjectStore = create(
           width,
           height,
           rotation: 0,
-          zIndex: prev.freePlacementItems.length,
+          zIndex: nextLayerZ(prev), // port 03: top of the unified stack
           fillMode: 'cover',
           lockAspectRatio: false,
           adjustment: { ...DEFAULT_ADJUSTMENT },
@@ -747,6 +781,12 @@ export const useProjectStore = create(
             ...prev,
             mode: 'free',
             freePlacementItems: items,
+            // port 03: photos take z 0..n-1 — renumber texts above so the
+            // unified stack stays collision-free (texts keep old on-top look).
+            textOverlays: prev.textOverlays.map((o, ti) => ({
+              ...o,
+              zIndex: items.length + ti,
+            })),
             slots: [],
             updatedAt: Date.now(),
           },
@@ -831,18 +871,21 @@ export const useProjectStore = create(
       });
     },
 
+    // port 03: forward/backward step over the unified stack — a photo can move
+    // above/below a text overlay, not just its photo neighbours.
     bringForward: (id) => {
       set((state) => {
         if (!state.project) return state;
         const next = pushUndo(state);
-        const items = [...state.project.freePlacementItems].sort((a, b) => a.zIndex - b.zIndex);
-        const idx = items.findIndex((i) => i.id === id);
-        if (idx < 0 || idx === items.length - 1) return { ...next, project: state.project };
-        [items[idx], items[idx + 1]] = [items[idx + 1]!, items[idx]!];
-        const reordered = items.map((i, zi) => ({ ...i, zIndex: zi }));
+        const layers = [...state.project.freePlacementItems, ...state.project.textOverlays]
+          .sort((a, b) => a.zIndex - b.zIndex);
+        const idx = layers.findIndex((l) => l.id === id);
+        if (idx < 0 || idx === layers.length - 1) return { ...next, project: state.project };
+        const order = layers.map((l) => l.id);
+        [order[idx], order[idx + 1]] = [order[idx + 1]!, order[idx]!];
         return {
           ...next,
-          project: { ...state.project, freePlacementItems: reordered, updatedAt: Date.now() },
+          project: { ...applyLayerOrder(state.project, order), updatedAt: Date.now() },
         };
       });
     },
@@ -851,32 +894,26 @@ export const useProjectStore = create(
       set((state) => {
         if (!state.project) return state;
         const next = pushUndo(state);
-        const items = [...state.project.freePlacementItems].sort((a, b) => a.zIndex - b.zIndex);
-        const idx = items.findIndex((i) => i.id === id);
+        const layers = [...state.project.freePlacementItems, ...state.project.textOverlays]
+          .sort((a, b) => a.zIndex - b.zIndex);
+        const idx = layers.findIndex((l) => l.id === id);
         if (idx <= 0) return { ...next, project: state.project };
-        [items[idx], items[idx - 1]] = [items[idx - 1]!, items[idx]!];
-        const reordered = items.map((i, zi) => ({ ...i, zIndex: zi }));
+        const order = layers.map((l) => l.id);
+        [order[idx], order[idx - 1]] = [order[idx - 1]!, order[idx]!];
         return {
           ...next,
-          project: { ...state.project, freePlacementItems: reordered, updatedAt: Date.now() },
+          project: { ...applyLayerOrder(state.project, order), updatedAt: Date.now() },
         };
       });
     },
 
-    reorderFreeItems: (orderedIds) => {
+    reorderLayers: (orderedIds) => {
       set((state) => {
         if (!state.project) return state;
         const next = pushUndo(state);
-        const byId = new Map(state.project.freePlacementItems.map((i) => [i.id, i]));
-        const reordered = orderedIds
-          .map((id, zi) => {
-            const item = byId.get(id);
-            return item ? { ...item, zIndex: zi } : null;
-          })
-          .filter((v): v is FreePlacementItem => v !== null);
         return {
           ...next,
-          project: { ...state.project, freePlacementItems: reordered, updatedAt: Date.now() },
+          project: { ...applyLayerOrder(state.project, orderedIds), updatedAt: Date.now() },
         };
       });
     },
@@ -893,6 +930,7 @@ export const useProjectStore = create(
           y: 50,
           width: 0,
           rotation: 0,
+          zIndex: nextLayerZ(state.project), // port 03
           style: { ...BASE_TEXT_STYLE },
         };
         return {
@@ -922,6 +960,7 @@ export const useProjectStore = create(
           y: preset.defaultY,
           width: 0,
           rotation: 0,
+          zIndex: nextLayerZ(state.project), // port 03
           style: { ...BASE_TEXT_STYLE, ...preset.style } as TextOverlay['style'],
         };
         return {

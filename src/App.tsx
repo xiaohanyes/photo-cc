@@ -202,15 +202,21 @@ function App() {
   }
 
   const mode = project?.mode ?? 'grid';
-  // Beautify keeps the workspace clean: layers only matter once stacking is possible
-  const showLayerPanel =
-    mode === 'free' &&
-    !(project?.scene === 'beautify' && (project?.freePlacementItems.length ?? 0) < 2);
+  // Beautify keeps the workspace clean: layers only matter once stacking is possible.
+  // port 03: text overlays are layers now, so they count toward the ≥2 threshold.
+  const layerCount =
+    (project?.freePlacementItems.length ?? 0) + (project?.textOverlays.length ?? 0);
+  const showLayerPanel = mode === 'free' && !(project?.scene === 'beautify' && layerCount < 2);
 
   return (
     <div className="editor">
       <Toolbar
-        onOpenExport={() => setExportDialogOpen(true)}
+        onOpenExport={() => {
+          // port 03: selection outline is a real DOM style now — clear it so the
+          // DOM-screenshot export never captures the accent ring.
+          setSelection(null);
+          setExportDialogOpen(true);
+        }}
         onOpenCanvasSize={() => setCanvasSizeOpen(true)}
       />
       <div className="editor-body">
@@ -221,6 +227,9 @@ function App() {
             onSelectText={(id) => setSelection({ kind: 'text', id })}
             onSelectSlot={(slotId) => setSelection({ kind: 'slot', id: slotId })}
             onSelectFreeItem={(id) => setSelection({ kind: 'free', id })}
+            selectedId={
+              selection?.kind === 'free' || selection?.kind === 'text' ? selection.id : null
+            }
           />
           <FloatingActions
             onAddText={handleAddText}
@@ -230,8 +239,12 @@ function App() {
         </div>
         {showLayerPanel && (
           <LayerPanel
-            selectedId={selection?.kind === 'free' ? selection.id : null}
-            onSelect={(id) => setSelection({ kind: 'free', id })}
+            selectedId={
+              selection?.kind === 'free' || selection?.kind === 'text' ? selection.id : null
+            }
+            onSelect={(id, kind) =>
+              setSelection({ kind: kind === 'text' ? 'text' : 'free', id })
+            }
           />
         )}
         {selection?.kind === 'text' && (

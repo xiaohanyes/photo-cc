@@ -6,10 +6,12 @@
 
 **Blocked by:** 02 — 画布缩放与移动工具移植（同为 Canvas/选中系统重改动）
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 文字覆盖层出现在图层面板，与图片统一排序、可拖拽调层级
-- [ ] 画布选中 ↔ 图层面板选中双向同步
-- [ ] beautify 面板显隐规则与现有行为兼容
-- [ ] collage 场景（含 free 模式）不回退
-- [ ] `npm run build` 与 `npm run test:e2e` 通过
+**实现说明（薄实现，未吸收远程 149 行 layer.ts 抽象）：** 给 `TextOverlay` 增加 `zIndex` 与图片共用一套编号（旧项目迁移时文字编号在所有图片之上，保持原「文字恒在顶」的视觉）；Canvas free 模式按统一 zIndex 交错渲染；`reorderLayers` / `bringForward` / `sendBackward` 均作用于统一栈。远程的分组/锁定/可见性/透明度/重命名未移植（验收不要求）。**beautify 显隐规则自定：文字层计入元素数**——图片数+文字数 ≥ 2 才显示图层面板（单图+无文字仍保持工作区干净）。导出对话框打开时清空选中，避免新增的常驻选中描边被 DOM 截图带进导出图。
+
+- [x] 文字覆盖层出现在图层面板，与图片统一排序、可拖拽调层级
+- [x] 画布选中 ↔ 图层面板选中双向同步
+- [x] beautify 面板显隐规则与现有行为兼容
+- [x] collage 场景（含 free 模式）不回退
+- [x] `npm run build` 与 `npm run test:e2e` 通过

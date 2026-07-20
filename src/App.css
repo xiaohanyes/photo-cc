@@ -1260,6 +1260,21 @@ input[type="range"]::-moz-range-thumb {
   flex-shrink: 0;
 }
 
+/* port 03: text-overlay rows show a "T" chip instead of a photo thumb */
+.layer-text-icon {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-2);
+  border-radius: 3px;
+  flex-shrink: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
 .layer-name {
   flex: 1;
   overflow: hidden;

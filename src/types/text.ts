@@ -1,4 +1,5 @@
 import type { ShadowConfig } from './style';
+import type { LayerItem } from './layer';
 
 export type TextOverlayType = 'text' | 'label';
 
@@ -18,7 +19,7 @@ export interface TextStyle {
   borderWidth: number; // box border width, 0 = no border
 }
 
-export interface TextOverlay {
+export interface TextOverlay extends LayerItem {
   id: string;
   type: TextOverlayType;
   content: string;

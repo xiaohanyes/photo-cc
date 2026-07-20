@@ -32,6 +32,11 @@ import {
   deleteProject,
   exportProjectFile,
   parseProjectFile,
+  saveProjectById,
+  loadProjectById,
+  deleteProjectById,
+  listProjectMetas,
+  migrateLegacyProject,
 } from '@/engine/persistence';
 
 const MAX_UNDO_DEPTH = 50;
@@ -84,9 +89,25 @@ function migrateProject(raw: Project): Project {
     const layout = builtinLayouts.find((l) => l.id === out.layoutId);
     out.mode = layout?.type === 'freeform' ? 'freeform' : 'grid';
   }
+  if (!out.name) out.name = `项目 ${out.id.slice(0, 8)}`;
   if (!out.freePlacementItems) out.freePlacementItems = [];
   if (!out.canvasSize) out.canvasSize = { ...DEFAULT_CANVAS_SIZE };
   if (!out.slots) out.slots = [];
+  if (!out.groups) out.groups = [];
+  out.freePlacementItems = out.freePlacementItems.map((item) => ({
+    ...item,
+    name: item.name || '',
+    visible: item.visible ?? true,
+    locked: item.locked ?? false,
+    opacity: item.opacity ?? 1,
+  }));
+  out.textOverlays = out.textOverlays.map((overlay) => ({
+    ...overlay,
+    name: overlay.name || '',
+    visible: overlay.visible ?? true,
+    locked: overlay.locked ?? false,
+    opacity: overlay.opacity ?? 1,
+  }));
   // Migrate legacy exportConfig { size, format, quality } → { aspectRatio, resolution, format, quality }
   const ec = out.exportConfig as Partial<ExportConfig> & { size?: string };
   if (ec.size && !ec.aspectRatio) {
@@ -101,11 +122,13 @@ function migrateProject(raw: Project): Project {
   return out;
 }
 
-function createProject(layoutId: string, styleId: string): Project {
+function createProject(layoutId: string, styleId: string, name?: string): Project {
   const layout = builtinLayouts.find((l) => l.id === layoutId);
   if (!layout) throw new Error(`Layout not found: ${layoutId}`);
+  const id = generateId();
   return {
-    id: generateId(),
+    id,
+    name: name || `项目 ${id.slice(0, 8)}`,
     mode: layout.type === 'freeform' ? 'freeform' : 'grid',
     layoutId,
     styleId,
@@ -123,6 +146,7 @@ function createProject(layoutId: string, styleId: string): Project {
     photoAssets: [],
     canvasSize: { ...DEFAULT_CANVAS_SIZE },
     exportConfig: { ...DEFAULT_EXPORT_CONFIG },
+    groups: [],
     createdAt: Date.now(),
     updatedAt: Date.now(),
   };
@@ -151,6 +175,11 @@ function slotsToFreeItems(project: Project): FreePlacementItem[] {
     const aspect = asset && asset.height ? asset.width / asset.height : 1;
     const item: FreePlacementItem = {
       id: generateId(),
+      layerType: 'photo',
+      name: asset?.fileName || '',
+      visible: true,
+      locked: false,
+      opacity: 1,
       photoAssetId: s.photoAssetId,
       x: rect.x,
       y: rect.y,
@@ -181,24 +210,30 @@ function gridSlotPct(
     width: (slot.colSpan / cols) * 100,
     height: (slot.rowSpan / rows) * 100,
   };
-}export interface ProjectStore {
+}
+
+export interface ProjectStore {
   project: Project | null;
+  projectList: import('@/engine/persistence').ProjectMeta[];
   layouts: Layout[];
   styles: StyleTheme[];
   labels: LabelPreset[];
   undoStack: Project[];
   redoStack: Project[];
   transactionActive: boolean;
+  saveStatus: 'saved' | 'unsaved' | 'saving';
 
-  init: (layoutId: string, styleId: string) => void;
+  init: (layoutId: string, styleId: string, name?: string) => void;
 
   setMode: (mode: ProjectMode) => void;
+  renameCurrentProject: (name: string) => void;
   setLayout: (layoutId: string) => void;
   setStyle: (styleId: string) => void;
   setCustomBackground: (dataUrl: string | null) => void;
   setCanvasSize: (size: CanvasSize) => void;
 
   addPhotoAsset: (asset: PhotoAsset) => void;
+  deletePhotoAsset: (id: string) => void;
   assignPhotoToSlot: (slotId: string, assetId: string) => void;
   removePhotoFromSlot: (slotId: string) => void;
   updateAdjustment: (slotId: string, patch: Partial<PhotoAdjustment>) => void;
@@ -237,20 +272,43 @@ function gridSlotPct(
   exportToFile: () => void;
   importFromFile: (file: File) => Promise<void>;
   resetProject: () => Promise<void>;
+
+  // Project list management
+  loadProjectList: () => Promise<void>;
+  switchProject: (id: string) => Promise<void>;
+  deleteProject: (id: string) => Promise<void>;
+  renameProject: (id: string, name: string) => Promise<void>;
+
+  toggleLayerVisibility: (id: string) => void;
+  toggleLayerLock: (id: string) => void;
+  updateLayerOpacity: (id: string, opacity: number) => void;
+  renameLayer: (id: string, name: string) => void;
+  moveLayerToGroup: (layerId: string, groupId: string) => void;
+  updateLayer: (layerId: string, update: import('@/types/layer').LayerUpdate) => void;
+  createGroup: (name: string) => string;
+  deleteGroup: (id: string) => void;
+  toggleGroupExpanded: (id: string) => void;
+  toggleGroupVisibility: (id: string) => void;
+  toggleGroupLock: (id: string) => void;
+  reorderGroups: (orderedIds: string[]) => void;
+  updateGroupParent: (id: string, parentId?: string) => void;
+  moveLayerOrGroup: (sourceId: string, sourceType: 'layer' | 'group', targetId: string, targetType: 'layer' | 'group', position: 'before' | 'inside' | 'after') => void;
 }
 
 export const useProjectStore = create(
   subscribeWithSelector<ProjectStore>((set, get) => ({
     project: null,
+    projectList: [],
     layouts: builtinLayouts,
     styles: builtinStyles,
     labels: builtinLabels,
     undoStack: [],
     redoStack: [],
     transactionActive: false,
+    saveStatus: 'saved',
 
-    init: (layoutId, styleId) => {
-      set({ project: createProject(layoutId, styleId), undoStack: [], redoStack: [] });
+    init: (layoutId, styleId, name) => {
+      set({ project: createProject(layoutId, styleId, name), undoStack: [], redoStack: [] });
     },
 
     setMode: (mode) => {
@@ -301,6 +359,18 @@ export const useProjectStore = create(
         }
         return { ...next, project };
       });
+    },
+
+    renameCurrentProject: (name) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      set((state) => {
+        const prev = state.project;
+        if (!prev) return state;
+        if (prev.name === trimmed) return state;
+        return { project: { ...prev, name: trimmed, updatedAt: Date.now() } };
+      });
+      get().loadProjectList();
     },
 
     setLayout: (layoutId) => {
@@ -391,6 +461,21 @@ export const useProjectStore = create(
           project: {
             ...state.project,
             photoAssets: [...state.project.photoAssets, asset],
+            updatedAt: Date.now(),
+          },
+        };
+      });
+    },
+
+    deletePhotoAsset: (id) => {
+      set((state) => {
+        if (!state.project) return state;
+        const next = pushUndo(state);
+        return {
+          ...next,
+          project: {
+            ...state.project,
+            photoAssets: state.project.photoAssets.filter((a) => a.id !== id),
             updatedAt: Date.now(),
           },
         };
@@ -525,7 +610,9 @@ export const useProjectStore = create(
         const y = at?.y ?? Math.max(0, 50 - height / 2);
         const item: FreePlacementItem = {
           id,
+          layerType: 'photo',
           photoAssetId: assetId,
+          name: asset?.fileName || `照片 ${id.slice(0, 4)}`,
           x,
           y,
           width,
@@ -538,6 +625,9 @@ export const useProjectStore = create(
           borderOverride: null,
           shadowOverride: null,
           cornerRadiusOverride: null,
+          visible: true,
+          locked: false,
+          opacity: 1,
         };
         return {
           ...next,
@@ -558,41 +648,67 @@ export const useProjectStore = create(
         const next = pushUndo(state);
         const [editW, editH] = editingCanvasSize(prev.exportConfig);
         const canvasAspect = editW / editH;
-        const items = prev.photoAssets.map((asset, i) => {
-          const aspect = asset.height ? asset.width / asset.height : 1;
-          const width = 25 + Math.random() * 10;
-          // Preserve image aspect: height % = width % × (canvasW/canvasH) / imageAspect
-          const height = (width * canvasAspect) / aspect;
-          const x = 5 + Math.random() * Math.max(0, 90 - width);
-          const y = 5 + Math.random() * Math.max(0, 90 - height);
-          const rot = -15 + Math.random() * 30;
-          return {
-            id: generateId(),
-            photoAssetId: asset.id,
-            x,
-            y,
-            width,
-            height,
-            rotation: Math.round(rot),
-            zIndex: i,
-            fillMode: 'cover' as FillMode,
-            lockAspectRatio: false,
-            adjustment: { ...DEFAULT_ADJUSTMENT },
-            borderOverride: {
-              width: 8,
-              color: '#ffffff',
-              style: 'solid' as const,
-            },
-            shadowOverride: {
-              offsetX: 2,
-              offsetY: 6,
-              blur: 14,
-              spread: 0,
-              color: 'rgba(0,0,0,0.25)',
-            },
-            cornerRadiusOverride: 2,
-          } satisfies FreePlacementItem;
-        });
+
+        function randomParam(height: number,width:number){
+          const aspect = height ? width / height : 1;
+            width = 25 + Math.random() * 10;
+            // Preserve image aspect: height % = width % × (canvasW/canvasH) / imageAspect
+            height = (width * canvasAspect) / aspect;
+            const x = 5 + Math.random() * Math.max(0, 90 - width);
+            const y = 5 + Math.random() * Math.max(0, 90 - height);
+            const rot = -15 + Math.random() * 30;
+            return {
+              x,
+              y,
+              width,
+              height,
+              rotation: Math.round(rot),
+            };
+        }
+        
+        let items;
+        if (prev.freePlacementItems && prev.freePlacementItems.length === 0) {
+          items = prev.photoAssets.map((asset, i) => {
+            return {
+              id: generateId(),
+              layerType: 'photo',
+              photoAssetId: asset.id,
+              zIndex: i,
+              fillMode: 'cover' as FillMode,
+              lockAspectRatio: false,
+              adjustment: { ...DEFAULT_ADJUSTMENT },
+              borderOverride: {
+                width: 8,
+                color: '#ffffff',
+                style: 'solid' as const,
+              },
+              shadowOverride: {
+                offsetX: 2,
+                offsetY: 6,
+                blur: 14,
+                spread: 0,
+                color: 'rgba(0,0,0,0.25)',
+              },
+              cornerRadiusOverride: 2,
+              visible: true,
+              locked: false,
+              opacity: 1,
+              name: asset?.fileName || '',
+              ...randomParam(asset.height,asset.width),
+            } satisfies FreePlacementItem;
+          });
+        } else {
+          items = prev.freePlacementItems.map((item)=>{
+            const {x,y,rotation} = randomParam(item.height,item.width);
+            return {
+              ...item,
+              x,
+              y,
+              rotation
+            }
+          });
+        }
+        
         return {
           ...next,
           project: {
@@ -711,15 +827,23 @@ export const useProjectStore = create(
       set((state) => {
         if (!state.project) return state;
         const next = pushUndo(state);
+        const id = generateId();
+        const maxZ = Math.max(0, ...state.project.freePlacementItems.map((i) => i.zIndex), ...state.project.textOverlays.map((o) => o.zIndex));
         const overlay: TextOverlay = {
-          id: generateId(),
+          id,
+          layerType: 'text',
           type: 'text',
+          name: `文本 ${id.slice(0, 4)}`,
           content: '文本',
           x: 50,
           y: 50,
           width: 0,
           rotation: 0,
           style: { ...BASE_TEXT_STYLE },
+          visible: true,
+          locked: false,
+          opacity: 1,
+          zIndex: maxZ + 1,
         };
         return {
           ...next,
@@ -739,9 +863,13 @@ export const useProjectStore = create(
       set((state) => {
         if (!state.project) return state;
         const next = pushUndo(state);
+        const maxZ = Math.max(0, ...state.project.freePlacementItems.map((i) => i.zIndex), ...state.project.textOverlays.map((o) => o.zIndex));
         const overlay: TextOverlay = {
           id,
+          layerType: 'text',
+          zIndex: maxZ + 1,
           type: 'label',
+          name: `标签 ${id.slice(0, 4)}`,
           labelPreset: preset.id,
           content: preset.defaultContent,
           x: preset.defaultX,
@@ -749,6 +877,9 @@ export const useProjectStore = create(
           width: 0,
           rotation: 0,
           style: { ...BASE_TEXT_STYLE, ...preset.style } as TextOverlay['style'],
+          visible: true,
+          locked: false,
+          opacity: 1,
         };
         return {
           ...next,
@@ -825,6 +956,7 @@ export const useProjectStore = create(
 
     endTransaction: () => {
       set({ transactionActive: false });
+      scheduleSave();
     },
 
     undo: () => {
@@ -877,21 +1009,471 @@ export const useProjectStore = create(
     },
 
     resetProject: async () => {
-      await deleteProject();
+      const { project } = get();
+      if (project) {
+        await deleteProjectById(project.id);
+      }
       set({ project: null, undoStack: [], redoStack: [] });
+      await get().loadProjectList();
+    },
+
+    loadProjectList: async () => {
+      const metas = await listProjectMetas();
+      metas.sort((a, b) => b.updatedAt - a.updatedAt);
+      set({ projectList: metas });
+    },
+
+    switchProject: async (id) => {
+      const project = await loadProjectById(id);
+      if (project) {
+        set({ project: migrateProject(project), undoStack: [], redoStack: [] });
+      }
+      await get().loadProjectList();
+    },
+
+    deleteProject: async (id) => {
+      await deleteProjectById(id);
+      const { project } = get();
+      if (project && project.id === id) {
+        set({ project: null, undoStack: [], redoStack: [] });
+      }
+      await get().loadProjectList();
+    },
+
+    renameProject: async (id, name) => {
+      const project = await loadProjectById(id);
+      if (project) {
+        project.name = name;
+        project.updatedAt = Date.now();
+        await saveProjectById(id, project);
+        // const { project: currentProject } = get();
+        // if (currentProject && currentProject.id === id) {
+        //   set({ project: { ...currentProject, name, updatedAt: Date.now() } });
+        // }
+      }
+      await get().loadProjectList();
+    },
+
+    toggleLayerVisibility: (layerId: string) => {
+      set((state) => {
+        if (!state.project) return state;
+        const next = pushUndo(state);
+        const newItems = state.project.freePlacementItems.map((item) =>
+          item.id === layerId ? { ...item, visible: !item.visible } : item,
+        );
+        const newOverlays = state.project.textOverlays.map((overlay) =>
+          overlay.id === layerId ? { ...overlay, visible: !overlay.visible } : overlay,
+        );
+        return {
+          ...next,
+          project: {
+            ...state.project,
+            freePlacementItems: newItems,
+            textOverlays: newOverlays,
+            updatedAt: Date.now(),
+          },
+        };
+      });
+    },
+
+    toggleLayerLock: (layerId: string) => {
+      set((state) => {
+        if (!state.project) return state;
+        const next = pushUndo(state);
+        const newItems = state.project.freePlacementItems.map((item) =>
+          item.id === layerId ? { ...item, locked: !item.locked } : item,
+        );
+        const newOverlays = state.project.textOverlays.map((overlay) =>
+          overlay.id === layerId ? { ...overlay, locked: !overlay.locked } : overlay,
+        );
+        return {
+          ...next,
+          project: {
+            ...state.project,
+            freePlacementItems: newItems,
+            textOverlays: newOverlays,
+            updatedAt: Date.now(),
+          },
+        };
+      });
+    },
+
+    updateLayerOpacity: (layerId: string, opacity: number) => {
+      set((state) => {
+        if (!state.project) return state;
+        const next = pushUndo(state);
+        const newItems = state.project.freePlacementItems.map((item) =>
+          item.id === layerId ? { ...item, opacity } : item,
+        );
+        const newOverlays = state.project.textOverlays.map((overlay) =>
+          overlay.id === layerId ? { ...overlay, opacity } : overlay,
+        );
+        return {
+          ...next,
+          project: {
+            ...state.project,
+            freePlacementItems: newItems,
+            textOverlays: newOverlays,
+            updatedAt: Date.now(),
+          },
+        };
+      });
+    },
+
+    renameLayer: (layerId: string, name: string) => {
+      set((state) => {
+        if (!state.project) return state;
+        const next = pushUndo(state);
+        const newItems = state.project.freePlacementItems.map((item) =>
+          item.id === layerId ? { ...item, name } : item,
+        );
+        const newOverlays = state.project.textOverlays.map((overlay) =>
+          overlay.id === layerId ? { ...overlay, name } : overlay,
+        );
+        return {
+          ...next,
+          project: {
+            ...state.project,
+            freePlacementItems: newItems,
+            textOverlays: newOverlays,
+            updatedAt: Date.now(),
+          },
+        };
+      });
+    },
+
+    moveLayerToGroup: (layerId: string, groupId: string | undefined) => {
+      set((state) => {
+        if (!state.project) return state;
+        const next = pushUndo(state);
+        const newItems = state.project.freePlacementItems.map((item) =>
+          item.id === layerId ? { ...item, groupId } : item,
+        );
+        const newOverlays = state.project.textOverlays.map((overlay) =>
+          overlay.id === layerId ? { ...overlay, groupId } : overlay,
+        );
+        return {
+          ...next,
+          project: {
+            ...state.project,
+            freePlacementItems: newItems,
+            textOverlays: newOverlays,
+            updatedAt: Date.now(),
+          },
+        };
+      });
+    },
+
+    updateLayer: (layerId: string, update: import('@/types/layer').LayerUpdate) => {
+      set((state) => {
+        if (!state.project) return state;
+        const next = pushUndo(state);
+        const newItems = state.project.freePlacementItems.map((item) =>
+          item.id === layerId ? { ...item, ...update } : item,
+        );
+        const newOverlays = state.project.textOverlays.map((overlay) =>
+          overlay.id === layerId ? { ...overlay, ...update } : overlay,
+        );
+        return {
+          ...next,
+          project: {
+            ...state.project,
+            freePlacementItems: newItems,
+            textOverlays: newOverlays,
+            updatedAt: Date.now(),
+          },
+        };
+      });
+    },
+
+    createGroup: (name: string): string => {
+      const newGroupId = generateId();
+      set((state) => {
+        if (!state.project) return state;
+        const next = pushUndo(state);
+        const maxZ = Math.max(0,
+          ...state.project.groups.filter((g) => !g.groupId).map((g) => g.zIndex),
+          ...state.project.freePlacementItems.filter((l) => !l.groupId).map((l) => l.zIndex),
+          ...state.project.textOverlays.filter((l) => !l.groupId).map((l) => l.zIndex),
+        );
+        const newGroup: import('@/types/layer').LayerGroup = {
+          id: newGroupId,
+          name,
+          expanded: true,
+          visible: true,
+          locked: false,
+          layerType: 'group',
+          opacity: 1,
+          zIndex: maxZ + 1,
+        };
+        return {
+          ...next,
+          project: {
+            ...state.project,
+            groups: [...state.project.groups, newGroup],
+            updatedAt: Date.now(),
+          },
+        };
+      });
+      return newGroupId;
+    },
+
+    deleteGroup: (groupId: string) => {
+      set((state) => {
+        if (!state.project) return state;
+        const next = pushUndo(state);
+        const newItems = state.project.freePlacementItems.map((item) =>
+          item.groupId === groupId ? { ...item, groupId: undefined } : item,
+        );
+        const newOverlays = state.project.textOverlays.map((overlay) =>
+          overlay.groupId === groupId ? { ...overlay, groupId: undefined } : overlay,
+        );
+        return {
+          ...next,
+          project: {
+            ...state.project,
+            groups: state.project.groups.filter((g) => g.id !== groupId),
+            freePlacementItems: newItems,
+            textOverlays: newOverlays,
+            updatedAt: Date.now(),
+          },
+        };
+      });
+    },
+
+    toggleGroupExpanded: (groupId: string) => {
+      set((state) => {
+        if (!state.project) return state;
+        return {
+          ...state,
+          project: {
+            ...state.project,
+            groups: state.project.groups.map((g) =>
+              g.id === groupId ? { ...g, expanded: !g.expanded } : g,
+            ),
+            updatedAt: Date.now(),
+          },
+        };
+      });
+    },
+
+    toggleGroupVisibility: (groupId: string) => {
+      set((state) => {
+        if (!state.project) return state;
+        const next = pushUndo(state);
+        const group = state.project.groups.find((g) => g.id === groupId);
+        if (!group) return state;
+        const newVisible = !group.visible;
+        const newItems = state.project.freePlacementItems.map((item) =>
+          item.groupId === groupId ? { ...item, visible: newVisible } : item,
+        );
+        const newOverlays = state.project.textOverlays.map((overlay) =>
+          overlay.groupId === groupId ? { ...overlay, visible: newVisible } : overlay,
+        );
+        return {
+          ...next,
+          project: {
+            ...state.project,
+            groups: state.project.groups.map((g) =>
+              g.id === groupId ? { ...g, visible: newVisible } : g,
+            ),
+            freePlacementItems: newItems,
+            textOverlays: newOverlays,
+            updatedAt: Date.now(),
+          },
+        };
+      });
+    },
+
+    toggleGroupLock: (groupId: string) => {
+      set((state) => {
+        if (!state.project) return state;
+        const next = pushUndo(state);
+        const group = state.project.groups.find((g) => g.id === groupId);
+        if (!group) return state;
+        const newLocked = !group.locked;
+        const newItems = state.project.freePlacementItems.map((item) =>
+          item.groupId === groupId ? { ...item, locked: newLocked } : item,
+        );
+        const newOverlays = state.project.textOverlays.map((overlay) =>
+          overlay.groupId === groupId ? { ...overlay, locked: newLocked } : overlay,
+        );
+        return {
+          ...next,
+          project: {
+            ...state.project,
+            groups: state.project.groups.map((g) =>
+              g.id === groupId ? { ...g, locked: newLocked } : g,
+            ),
+            freePlacementItems: newItems,
+            textOverlays: newOverlays,
+            updatedAt: Date.now(),
+          },
+        };
+      });
+    },
+
+    reorderGroups: (orderedIds: string[]) => {
+      set((state) => {
+        if (!state.project) return state;
+        const next = pushUndo(state);
+        const byId = new Map(state.project.groups.map((g) => [g.id, g]));
+        const reordered = orderedIds
+          .map((id) => byId.get(id))
+          .filter((v): v is import('@/types/layer').LayerGroup => v !== undefined);
+        return {
+          ...next,
+          project: { ...state.project, groups: reordered, updatedAt: Date.now() },
+        };
+      });
+    },
+
+    updateGroupParent: (groupId: string, parentGroupId: string | undefined) => {
+      set((state) => {
+        if (!state.project) return state;
+        const next = pushUndo(state);
+        return {
+          ...next,
+          project: {
+            ...state.project,
+            groups: state.project.groups.map((g) =>
+              g.id === groupId ? { ...g, groupId: parentGroupId } : g,
+            ),
+            updatedAt: Date.now(),
+          },
+        };
+      });
+    },
+
+    moveLayerOrGroup: (
+      sourceId: string,
+      sourceType: 'layer' | 'group',
+      targetId: string,
+      targetType: 'layer' | 'group',
+      position: 'before' | 'inside' | 'after',
+    ) => {
+      set((state) => {
+        if (!state.project) return state;
+        const p = state.project;
+        const next = pushUndo(state);
+
+        // Find any node (group, photo, or text) by id — all share { id, zIndex, groupId }
+        const findNode = (id: string) =>
+          p.groups.find((g) => g.id === id) ??
+          p.freePlacementItems.find((l) => l.id === id) ??
+          p.textOverlays.find((l) => l.id === id);
+
+        // Cycle check: is groupId a descendant of possibleAncestorId (or itself)?
+        const isDescendantGroup = (groupId: string, possibleAncestorId: string): boolean => {
+          if (groupId === possibleAncestorId) return true;
+          const group = p.groups.find((g) => g.id === groupId);
+          if (!group || !group.groupId) return false;
+          return isDescendantGroup(group.groupId, possibleAncestorId);
+        };
+
+        // Get ALL children (groups + photos + text) at a level, sorted by zIndex asc
+        const getChildren = (parentGroupId: string | undefined) =>
+          [
+            ...p.groups.filter((g) => g.groupId === parentGroupId),
+            ...p.freePlacementItems.filter((l) => l.groupId === parentGroupId),
+            ...p.textOverlays.filter((l) => l.groupId === parentGroupId),
+          ].sort((a, b) => a.zIndex - b.zIndex);
+
+        // Apply zIndex + groupId updates to all three arrays
+        const applyUpdates = (updates: Map<string, { zIndex: number; groupId: string | undefined }>) => {
+          const newGroups = p.groups.map((g) => {
+            const u = updates.get(g.id);
+            return u ? { ...g, zIndex: u.zIndex, groupId: u.groupId } : g;
+          });
+          const newItems = p.freePlacementItems.map((i) => {
+            const u = updates.get(i.id);
+            return u ? { ...i, zIndex: u.zIndex, groupId: u.groupId } : i;
+          });
+          const newOverlays = p.textOverlays.map((o) => {
+            const u = updates.get(o.id);
+            return u ? { ...o, zIndex: u.zIndex, groupId: u.groupId } : o;
+          });
+          return { ...p, groups: newGroups, freePlacementItems: newItems, textOverlays: newOverlays, updatedAt: Date.now() };
+        };
+
+        const sourceNode = findNode(sourceId);
+        if (!sourceNode) return state;
+
+        // --- 'inside': drop into a group ---
+        if (targetType === 'group' && position === 'inside') {
+          const targetGroup = p.groups.find((g) => g.id === targetId);
+          if (!targetGroup) return state;
+          // Cycle check for group sources
+          if (sourceType === 'group' && isDescendantGroup(targetId, sourceId)) return state;
+
+          // Normalize ALL children (including source) to 0, 1, 2...
+          const children = getChildren(targetId).filter((c) => c.id !== sourceId);
+          children.push(sourceNode);
+          const updates = new Map<string, { zIndex: number; groupId: string | undefined }>();
+          children.forEach((c, zi) => {
+            updates.set(c.id, { zIndex: zi, groupId: targetId });
+          });
+          return { ...next, project: applyUpdates(updates) };
+        }
+
+        // --- 'before' / 'after': reorder among all siblings (groups + layers) ---
+        const targetNode = findNode(targetId);
+        if (!targetNode) return state;
+
+        const targetParentId = targetNode.groupId;
+
+        // Cycle check for group sources
+        if (sourceType === 'group' && targetParentId && isDescendantGroup(targetParentId, sourceId)) return state;
+        //按 zindex 逆序
+        const siblings = getChildren(targetParentId).filter((s) => s.id !== sourceId);
+        // const siblingsCopy = siblings.map((s) => ({ name: s.name, zIndex: s.zIndex, groupId: s.groupId }));
+
+        const targetIndex = siblings.findIndex((s) => s.id === targetId);
+        if (targetIndex < 0) return state;
+        //siblings是逆序，所以插入位置需要反向
+        const insertIndex = position === 'before' ? targetIndex+ 1 : targetIndex ;
+        siblings.splice(insertIndex, 0, sourceNode);
+
+        const updates = new Map<string, { zIndex: number; groupId: string | undefined }>();
+        siblings.forEach((s, zi) => {
+          updates.set(s.id, { zIndex: zi, groupId: targetParentId });
+        });
+        // const siblingsAfter =  siblings.map((s) => ({ name: s.name, zIndex: s.zIndex, groupId: s.groupId }))
+        // console.log({
+        //   siblingsCopy, targetIndex, insertIndex,
+        //   siblingsAfter,
+        //   sourceId, targetId, targetParentId, position
+        // })
+        return { ...next, project: applyUpdates(updates) };
+      });
     },
   })),
 );
 
 // Auto-save to IndexedDB on project change
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleSave() {
+  const project = useProjectStore.getState().project;
+  if (!project) return;
+  useProjectStore.setState({ saveStatus: 'unsaved' });
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    useProjectStore.setState({ saveStatus: 'saving' });
+    saveProjectById(project.id, project)
+      .then(() => useProjectStore.setState({ saveStatus: 'saved' }))
+      .catch((err) => {
+        console.error(err);
+        useProjectStore.setState({ saveStatus: 'unsaved' });
+      });
+  }, 2000);
+}
+
 useProjectStore.subscribe(
   (state) => state.project,
-  (project) => {
-    if (!project) return;
-    if (saveTimer) clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      saveProject(project).catch(console.error);
-    }, 500);
+  (project, prev) => {
+    if (!project || project === prev) return;
+    // Skip during an active transaction — endTransaction will trigger the save
+    if (useProjectStore.getState().transactionActive) return;
+    scheduleSave();
   },
 );

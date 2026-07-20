@@ -5,9 +5,29 @@ interface Props {
   onAddText: () => void;
   onEditBackground: () => void;
   onAddLabel: (presetId: string) => void;
+  canvasZoom: number;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onZoomReset: () => void;
+  handToolActive: boolean;
+  onToggleHandTool: () => void;
+  zoomToolActive: boolean;
+  onToggleZoomTool: () => void;
 }
 
-export function FloatingActions({ onAddText, onEditBackground, onAddLabel }: Props) {
+export function FloatingActions({
+  onAddText,
+  onEditBackground,
+  onAddLabel,
+  canvasZoom,
+  onZoomIn,
+  onZoomOut,
+  onZoomReset,
+  handToolActive,
+  onToggleHandTool,
+  zoomToolActive,
+  onToggleZoomTool,
+}: Props) {
   const canUndo = useProjectStore((s) => s.canUndo());
   const canRedo = useProjectStore((s) => s.canRedo());
   const undo = useProjectStore((s) => s.undo);
@@ -34,6 +54,45 @@ export function FloatingActions({ onAddText, onEditBackground, onAddLabel }: Pro
 
   return (
     <div className="floating-actions">
+      {/* Zoom controls */}
+      <button
+        className="fab fab-sm"
+        onClick={onZoomOut}
+        title="缩小"
+      >
+        −
+      </button>
+      <button
+        className="fab fab-zoom"
+        onClick={onZoomReset}
+        title="重置缩放 (100%)"
+      >
+        {Math.round(canvasZoom * 100)}%
+      </button>
+      <button
+        className="fab fab-sm"
+        onClick={onZoomIn}
+        title="放大"
+      >
+        +
+      </button>
+      {/* Hand tool */}
+      <button
+        className={`fab fab-sm ${handToolActive ? 'fab-active' : ''}`}
+        onClick={onToggleHandTool}
+        title="抓手工具 (H)"
+      >
+        ✋
+      </button>
+      {/* Zoom tool */}
+      <button
+        className={`fab fab-sm ${zoomToolActive ? 'fab-active' : ''}`}
+        onClick={onToggleZoomTool}
+        title="缩放工具 (Z) — 按住左键左滑缩小/右滑放大"
+      >
+        🔍
+      </button>
+      <span className="fab-divider" />
       <button
         className="fab"
         onClick={onAddText}

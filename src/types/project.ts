@@ -2,6 +2,7 @@ import type { SlotInstance } from './photo';
 import type { TextOverlay } from './text';
 import type { ExportConfig } from './export';
 import type { FreePlacementItem } from './freePlacement';
+import type { LayerGroup } from './layer';
 
 export type ProjectMode = 'grid' | 'freeform' | 'free';
 
@@ -12,6 +13,7 @@ export interface CanvasSize {
 
 export interface Project {
   id: string;
+  name: string;
   mode: ProjectMode;
   layoutId: string; // used in grid/freeform modes; ignored in free mode
   styleId: string;
@@ -22,6 +24,7 @@ export interface Project {
   photoAssets: import('./photo').PhotoAsset[];
   canvasSize: CanvasSize;
   exportConfig: ExportConfig;
+  groups: LayerGroup[];
   createdAt: number;
   updatedAt: number;
 }

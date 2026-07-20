@@ -1,4 +1,5 @@
 import { useProjectStore } from '@/store/project';
+import { useT } from '@/i18n';
 
 interface Props {
   selectedId: string | null;
@@ -6,6 +7,7 @@ interface Props {
 }
 
 export function LayerPanel({ selectedId, onSelect }: Props) {
+  const t = useT();
   const items = useProjectStore((s) => s.project?.freePlacementItems ?? []);
   const assets = useProjectStore((s) => s.project?.photoAssets ?? []);
   const reorderFreeItems = useProjectStore((s) => s.reorderFreeItems);
@@ -34,11 +36,11 @@ export function LayerPanel({ selectedId, onSelect }: Props) {
   return (
     <div className="layer-panel">
       <div className="layer-panel-header">
-        <h3>图层</h3>
+        <h3>{t('layers')}</h3>
       </div>
       <div className="layer-list">
         {sorted.length === 0 && (
-          <div className="layer-empty">无照片</div>
+          <div className="layer-empty">{t('noPhotos')}</div>
         )}
         {sorted.map((item) => {
           const asset = assets.find((a) => a.id === item.photoAssetId);
@@ -53,7 +55,7 @@ export function LayerPanel({ selectedId, onSelect }: Props) {
               onClick={() => onSelect(item.id)}
             >
               {asset && <img src={asset.dataUrl} alt="" className="layer-thumb" />}
-              <span className="layer-name">{asset?.fileName ?? '未知'}</span>
+              <span className="layer-name">{asset?.fileName ?? t('unknown')}</span>
             </div>
           );
         })}

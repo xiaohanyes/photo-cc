@@ -3,6 +3,7 @@ import { subscribeWithSelector } from 'zustand/middleware';
 import type {
   Project,
   ProjectMode,
+  Scene,
   Layout,
   StyleTheme,
   PhotoAsset,
@@ -26,6 +27,7 @@ import { builtinLayouts } from '@/data/layouts';
 import { builtinStyles } from '@/data/styles';
 import { builtinLabels, type LabelPreset } from '@/data/labels';
 import { generateId } from '@/lib/id';
+import { t } from '@/i18n';
 import {
   saveProject,
   loadProject,
@@ -79,6 +81,7 @@ function pushUndo(state: ProjectStore): ProjectStore {
 /** Migrate legacy project from older schema to current shape. */
 function migrateProject(raw: Project): Project {
   const out: Project = { ...raw };
+  if (!out.scene) out.scene = 'collage';
   if (!out.mode) {
     // Heuristic: freeform layout id => freeform mode; else grid
     const layout = builtinLayouts.find((l) => l.id === out.layoutId);
@@ -101,11 +104,12 @@ function migrateProject(raw: Project): Project {
   return out;
 }
 
-function createProject(layoutId: string, styleId: string): Project {
+function createProject(layoutId: string, styleId: string, scene: Scene = 'collage'): Project {
   const layout = builtinLayouts.find((l) => l.id === layoutId);
   if (!layout) throw new Error(`Layout not found: ${layoutId}`);
   return {
     id: generateId(),
+    scene,
     mode: layout.type === 'freeform' ? 'freeform' : 'grid',
     layoutId,
     styleId,
@@ -190,7 +194,7 @@ function gridSlotPct(
   redoStack: Project[];
   transactionActive: boolean;
 
-  init: (layoutId: string, styleId: string) => void;
+  init: (layoutId: string, styleId: string, scene?: Scene) => void;
 
   setMode: (mode: ProjectMode) => void;
   setLayout: (layoutId: string) => void;
@@ -249,8 +253,8 @@ export const useProjectStore = create(
     redoStack: [],
     transactionActive: false,
 
-    init: (layoutId, styleId) => {
-      set({ project: createProject(layoutId, styleId), undoStack: [], redoStack: [] });
+    init: (layoutId, styleId, scene) => {
+      set({ project: createProject(layoutId, styleId, scene), undoStack: [], redoStack: [] });
     },
 
     setMode: (mode) => {
@@ -714,7 +718,7 @@ export const useProjectStore = create(
         const overlay: TextOverlay = {
           id: generateId(),
           type: 'text',
-          content: '文本',
+          content: t('defaultText'),
           x: 50,
           y: 50,
           width: 0,

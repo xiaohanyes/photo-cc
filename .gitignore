@@ -6,3 +6,4 @@ dist/
 .cursor
 .vscode
 docs/adr
+tsconfig.tsbuildinfo

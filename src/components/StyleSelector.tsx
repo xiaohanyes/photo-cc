@@ -1,4 +1,5 @@
 import { useProjectStore } from '@/store/project';
+import { useT, tn } from '@/i18n';
 import type { StyleTheme } from '@/types';
 
 interface Props {
@@ -7,11 +8,12 @@ interface Props {
 }
 
 export function StyleSelector({ selectedId, onSelect }: Props) {
+  const t = useT();
   const styles = useProjectStore((s) => s.styles);
 
   return (
     <div className="style-selector">
-      <h3>选择风格</h3>
+      <h3>{t('chooseStyle')}</h3>
       <div className="style-grid">
         {styles.map((style) => (
           <button
@@ -21,7 +23,7 @@ export function StyleSelector({ selectedId, onSelect }: Props) {
             style={styleItemBackground(style)}
           >
             <span className="style-name" style={{ color: style.colorScheme.primary }}>
-              {style.name}
+              {tn(style.name)}
             </span>
           </button>
         ))}

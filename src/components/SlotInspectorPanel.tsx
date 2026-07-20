@@ -1,4 +1,5 @@
 import { useProjectStore } from '@/store/project';
+import { useT } from '@/i18n';
 import type { BorderConfig, ShadowConfig, FillMode, FreePlacementItem } from '@/types';
 import { DEFAULT_ADJUSTMENT, editingCanvasSize } from '@/types';
 
@@ -13,6 +14,7 @@ const BORDER_STYLES: BorderConfig['style'][] = ['solid', 'dashed', 'dotted', 'do
 const FILL_MODES: FillMode[] = ['cover', 'contain', 'stretch'];
 
 export function SlotInspectorPanel({ id, mode, onClose }: Props) {
+  const t = useT();
   const project = useProjectStore((s) => s.project);
   const updateAdjustment = useProjectStore((s) => s.updateAdjustment);
   const updateSlotBorderOverride = useProjectStore((s) => s.updateSlotBorderOverride);
@@ -70,13 +72,13 @@ export function SlotInspectorPanel({ id, mode, onClose }: Props) {
   return (
     <div className="text-editor-panel slot-inspector-panel">
       <div className="text-editor-panel-header">
-        <h3>{mode === 'slot' ? '槽位调整' : '照片调整'}</h3>
+        <h3>{mode === 'slot' ? t('slotAdjust') : t('photoAdjust')}</h3>
         <button className="panel-close" onClick={onClose}>×</button>
       </div>
       <div className="text-editor-panel-body">
         {mode === 'free' && freeItem && (
           <section className="panel-section">
-            <div className="panel-section-title">位置与尺寸</div>
+            <div className="panel-section-title">{t('positionSize')}</div>
             <div className="panel-row-2">
               <NumberField label="X%" value={Math.round(freeItem.x * 10) / 10}
                 onChange={(v) => updateFreeItem(id, { x: v })} />
@@ -84,12 +86,12 @@ export function SlotInspectorPanel({ id, mode, onClose }: Props) {
                 onChange={(v) => updateFreeItem(id, { y: v })} />
             </div>
             <div className="panel-row-2">
-              <NumberField label="宽%" value={Math.round(freeItem.width * 10) / 10}
+              <NumberField label={t('widthPct')} value={Math.round(freeItem.width * 10) / 10}
                 onChange={(v) => updateFreeItem(id, { width: Math.max(5, v) })} />
-              <NumberField label="高%" value={Math.round(freeItem.height * 10) / 10}
+              <NumberField label={t('heightPct')} value={Math.round(freeItem.height * 10) / 10}
                 onChange={(v) => updateFreeItem(id, { height: Math.max(5, v) })} />
             </div>
-            <Slider label="旋转°" min={-180} max={180} step={1} value={freeItem.rotation}
+            <Slider label={t('rotationDeg')} min={-180} max={180} step={1} value={freeItem.rotation}
               onChange={(v) => updateFreeItem(id, { rotation: v })} />
             <button className="btn btn-sm btn-secondary"
               onClick={() => {
@@ -100,14 +102,14 @@ export function SlotInspectorPanel({ id, mode, onClose }: Props) {
                 const canvasAspect = ew / eh;
                 updateFreeItem(id, { height: (freeItem.width * canvasAspect) / aspect });
               }}>
-              重置到原始比例
+              {t('resetToAspect')}
             </button>
           </section>
         )}
 
         {mode === 'free' && freeItem && (
           <section className="panel-section">
-            <div className="panel-section-title">填充模式</div>
+            <div className="panel-section-title">{t('fillMode')}</div>
             <div className="panel-field">
               <select value={freeItem.fillMode}
                 onChange={(e) => updateFreeItem(id, { fillMode: e.target.value as FillMode })}>
@@ -117,53 +119,53 @@ export function SlotInspectorPanel({ id, mode, onClose }: Props) {
             <label className="panel-checkbox">
               <input type="checkbox" checked={freeItem.lockAspectRatio}
                 onChange={(e) => updateFreeItem(id, { lockAspectRatio: e.target.checked })} />
-              <span>拉伸模式下拖角锁定原始比例</span>
+              <span>{t('lockAspectTip')}</span>
             </label>
           </section>
         )}
 
         <section className="panel-section">
-          <div className="panel-section-title">变换</div>
-          <Slider label="水平偏移" min={-100} max={100} step={1} value={adj.panX}
+          <div className="panel-section-title">{t('transform')}</div>
+          <Slider label={t('panX')} min={-100} max={100} step={1} value={adj.panX}
             onChange={(v) => setAdjustment({ panX: v })} />
-          <Slider label="垂直偏移" min={-100} max={100} step={1} value={adj.panY}
+          <Slider label={t('panY')} min={-100} max={100} step={1} value={adj.panY}
             onChange={(v) => setAdjustment({ panY: v })} />
-          <Slider label="缩放" min={0.1} max={5} step={0.05} value={adj.zoom}
+          <Slider label={t('zoom')} min={0.1} max={5} step={0.05} value={adj.zoom}
             onChange={(v) => setAdjustment({ zoom: v })} />
           {mode === 'slot' && (
-            <Slider label="旋转°" min={-180} max={180} step={1} value={adj.rotation}
+            <Slider label={t('rotationDeg')} min={-180} max={180} step={1} value={adj.rotation}
               onChange={(v) => setAdjustment({ rotation: v })} />
           )}
           <button className="btn btn-sm btn-secondary"
-            onClick={() => setAdjustment({ ...DEFAULT_ADJUSTMENT })}>重置调整</button>
+            onClick={() => setAdjustment({ ...DEFAULT_ADJUSTMENT })}>{t('resetAdjust')}</button>
         </section>
 
         <section className="panel-section">
-          <div className="panel-section-title">色彩</div>
-          <Slider label="亮度" min={-100} max={100} step={1} value={adj.brightness}
+          <div className="panel-section-title">{t('colorSection')}</div>
+          <Slider label={t('brightness')} min={-100} max={100} step={1} value={adj.brightness}
             onChange={(v) => setAdjustment({ brightness: v })} />
-          <Slider label="对比度" min={-100} max={100} step={1} value={adj.contrast}
+          <Slider label={t('contrast')} min={-100} max={100} step={1} value={adj.contrast}
             onChange={(v) => setAdjustment({ contrast: v })} />
-          <Slider label="饱和度" min={-100} max={100} step={1} value={adj.saturation}
+          <Slider label={t('saturation')} min={-100} max={100} step={1} value={adj.saturation}
             onChange={(v) => setAdjustment({ saturation: v })} />
         </section>
 
         <section className="panel-section">
-          <div className="panel-section-title">圆角覆写</div>
+          <div className="panel-section-title">{t('cornerOverride')}</div>
           <label className="panel-checkbox">
             <input type="checkbox" checked={cornerRadius !== null}
               onChange={(e) => setCornerRadius(e.target.checked ? 0 : null)} />
-            <span>启用</span>
+            <span>{t('enable')}</span>
           </label>
           {cornerRadius !== null && (
-            <Slider label="圆角 px" min={0} max={100} step={1} value={cornerRadius}
+            <Slider label={t('cornerPx')} min={0} max={100} step={1} value={cornerRadius}
               onChange={(v) => setCornerRadius(v)} />
           )}
         </section>
 
         <section className="panel-section">
           <div className="panel-section-title">
-            <span>边框覆写</span>
+            <span>{t('borderOverride')}</span>
             <input type="checkbox" checked={border !== null}
               onChange={(e) => setBorder(e.target.checked
                 ? { width: 2, color: '#007aff', style: 'solid' }
@@ -171,16 +173,16 @@ export function SlotInspectorPanel({ id, mode, onClose }: Props) {
           </div>
           {border && (
             <>
-              <Slider label="粗细" min={0} max={20} step={1} value={border.width}
+              <Slider label={t('borderWidth')} min={0} max={20} step={1} value={border.width}
                 onChange={(v) => setBorder({ ...border, width: v })} />
               <div className="panel-row-2">
                 <div className="panel-field">
-                  <label>颜色</label>
+                  <label>{t('color')}</label>
                   <input type="color" value={border.color}
                     onChange={(e) => setBorder({ ...border, color: e.target.value })} />
                 </div>
                 <div className="panel-field">
-                  <label>样式</label>
+                  <label>{t('borderStyle')}</label>
                   <select value={border.style}
                     onChange={(e) => setBorder({ ...border, style: e.target.value as BorderConfig['style'] })}>
                     {BORDER_STYLES.map((bs) => <option key={bs} value={bs}>{bs}</option>)}
@@ -193,7 +195,7 @@ export function SlotInspectorPanel({ id, mode, onClose }: Props) {
 
         <section className="panel-section">
           <div className="panel-section-title">
-            <span>阴影覆写</span>
+            <span>{t('shadowOverride')}</span>
             <input type="checkbox" checked={shadow !== null}
               onChange={(e) => setShadow(e.target.checked
                 ? { offsetX: 0, offsetY: 4, blur: 12, spread: 0, color: 'rgba(0,0,0,0.3)' }
@@ -202,19 +204,19 @@ export function SlotInspectorPanel({ id, mode, onClose }: Props) {
           {shadow && (
             <>
               <div className="panel-row-2">
-                <NumberField label="X偏移" value={shadow.offsetX}
+                <NumberField label={t('offsetX')} value={shadow.offsetX}
                   onChange={(v) => setShadow({ ...shadow, offsetX: v })} />
-                <NumberField label="Y偏移" value={shadow.offsetY}
+                <NumberField label={t('offsetY')} value={shadow.offsetY}
                   onChange={(v) => setShadow({ ...shadow, offsetY: v })} />
               </div>
               <div className="panel-row-2">
-                <NumberField label="模糊" value={shadow.blur}
+                <NumberField label={t('blur')} value={shadow.blur}
                   onChange={(v) => setShadow({ ...shadow, blur: Math.max(0, v) })} />
-                <NumberField label="扩散" value={shadow.spread}
+                <NumberField label={t('spread')} value={shadow.spread}
                   onChange={(v) => setShadow({ ...shadow, spread: v })} />
               </div>
               <div className="panel-field">
-                <label>颜色</label>
+                <label>{t('color')}</label>
                 <input type="color" value={normalizeColor(shadow.color)}
                   onChange={(e) => setShadow({ ...shadow, color: e.target.value })} />
               </div>
@@ -224,16 +226,16 @@ export function SlotInspectorPanel({ id, mode, onClose }: Props) {
 
         {mode === 'free' && (
           <section className="panel-section">
-            <div className="panel-section-title">图层</div>
+            <div className="panel-section-title">{t('layerSection')}</div>
             <div className="panel-row-2">
-              <button className="btn btn-sm" onClick={() => sendBackward(id)}>下移</button>
-              <button className="btn btn-sm" onClick={() => bringForward(id)}>上移</button>
+              <button className="btn btn-sm" onClick={() => sendBackward(id)}>{t('moveDown')}</button>
+              <button className="btn btn-sm" onClick={() => bringForward(id)}>{t('moveUp')}</button>
             </div>
           </section>
         )}
 
         <button className="btn btn-danger" onClick={handleRemove}>
-          {mode === 'slot' ? '移除照片' : '删除照片'}
+          {mode === 'slot' ? t('removePhoto') : t('deletePhoto')}
         </button>
       </div>
     </div>

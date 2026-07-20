@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useProjectStore } from '@/store/project';
+import { useT, useLang } from '@/i18n';
 import type { ProjectMode } from '@/types';
 
 interface Props {
@@ -7,13 +8,10 @@ interface Props {
   onOpenCanvasSize: () => void;
 }
 
-const MODE_LABELS: Record<ProjectMode, string> = {
-  grid: '网格',
-  freeform: '自由布局',
-  free: '自由摆放',
-};
-
 export function Toolbar({ onOpenExport, onOpenCanvasSize }: Props) {
+  const t = useT();
+  const lang = useLang((s) => s.lang);
+  const setLang = useLang((s) => s.setLang);
   const canUndo = useProjectStore((s) => s.canUndo());
   const canRedo = useProjectStore((s) => s.canRedo());
   const undo = useProjectStore((s) => s.undo);
@@ -22,11 +20,18 @@ export function Toolbar({ onOpenExport, onOpenCanvasSize }: Props) {
   const importFromFile = useProjectStore((s) => s.importFromFile);
   const resetProject = useProjectStore((s) => s.resetProject);
   const mode = useProjectStore((s) => s.project?.mode ?? 'grid');
+  const scene = useProjectStore((s) => s.project?.scene ?? 'collage');
   const setMode = useProjectStore((s) => s.setMode);
   const projectName = useProjectStore((s) =>
-    s.project ? `项目 ${s.project.id.slice(0, 8)}` : '',
+    s.project ? `${t('project')} ${s.project.id.slice(0, 8)}` : '',
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const modeLabels: Record<ProjectMode, string> = {
+    grid: t('modeGrid'),
+    freeform: t('modeFreeform'),
+    free: t('modeFree'),
+  };
 
   const handleImportClick = () => {
     fileInputRef.current?.click();
@@ -38,7 +43,7 @@ export function Toolbar({ onOpenExport, onOpenCanvasSize }: Props) {
       try {
         await importFromFile(file);
       } catch (err) {
-        alert(err instanceof Error ? err.message : '导入失败');
+        alert(err instanceof Error ? err.message : t('importFailed'));
       }
     }
     e.target.value = '';
@@ -47,22 +52,27 @@ export function Toolbar({ onOpenExport, onOpenCanvasSize }: Props) {
   return (
     <div className="toolbar">
       <span className="toolbar-title">{projectName}</span>
-      <div className="toolbar-mode">
-        <span className="toolbar-mode-label">模式：</span>
-        <select value={mode} onChange={(e) => setMode(e.target.value as ProjectMode)}>
-          {(['grid', 'freeform', 'free'] as ProjectMode[]).map((m) => (
-            <option key={m} value={m}>{MODE_LABELS[m]}</option>
-          ))}
-        </select>
-      </div>
+      {scene === 'collage' && (
+        <div className="toolbar-mode">
+          <span className="toolbar-mode-label">{t('mode')}</span>
+          <select value={mode} onChange={(e) => setMode(e.target.value as ProjectMode)}>
+            {(['grid', 'freeform', 'free'] as ProjectMode[]).map((m) => (
+              <option key={m} value={m}>{modeLabels[m]}</option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="toolbar-actions">
-        <button onClick={onOpenCanvasSize} title="画布尺寸">画布尺寸</button>
-        <button disabled={!canUndo} onClick={undo} title="撤销 (Ctrl+Z)">↩</button>
-        <button disabled={!canRedo} onClick={redo} title="重做 (Ctrl+Y)">↪</button>
-        <button onClick={onOpenExport} title="导出图片">导出图片</button>
-        <button onClick={exportToFile} title="导出 .pcc 项目文件">保存项目</button>
-        <button onClick={handleImportClick} title="导入 .pcc 项目文件">导入项目</button>
-        <button onClick={resetProject} title="新建项目">新建</button>
+        <button onClick={onOpenCanvasSize} title={t('canvasSize')}>{t('canvasSize')}</button>
+        <button disabled={!canUndo} onClick={undo} title={t('undoTip')}>↩</button>
+        <button disabled={!canRedo} onClick={redo} title={t('redoTip')}>↪</button>
+        <button onClick={onOpenExport} title={t('exportImage')}>{t('exportImage')}</button>
+        <button onClick={exportToFile} title={t('saveProjectTip')}>{t('saveProject')}</button>
+        <button onClick={handleImportClick} title={t('importProjectTip')}>{t('importProject')}</button>
+        <button onClick={resetProject} title={t('newProject')}>{t('newProject')}</button>
+        <button onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')} title="Language">
+          {lang === 'zh' ? 'EN' : '中'}
+        </button>
       </div>
       <input
         ref={fileInputRef}

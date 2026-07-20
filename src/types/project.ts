@@ -5,6 +5,9 @@ import type { FreePlacementItem } from './freePlacement';
 
 export type ProjectMode = 'grid' | 'freeform' | 'free';
 
+/** Product scene: beautify = single-photo beautifier (1-slot at engine level), collage = multi-photo. */
+export type Scene = 'beautify' | 'collage';
+
 export interface CanvasSize {
   width: number; // px, editing reference resolution
   height: number;
@@ -12,6 +15,7 @@ export interface CanvasSize {
 
 export interface Project {
   id: string;
+  scene: Scene;
   mode: ProjectMode;
   layoutId: string; // used in grid/freeform modes; ignored in free mode
   styleId: string;

@@ -1,12 +1,15 @@
 import { useRef, useCallback, useState, useEffect } from 'react';
 import { useProjectStore } from '@/store/project';
+import { useT } from '@/i18n';
 
 export function PhotoPanel({
   onAddToCanvas,
 }: {
   onAddToCanvas?: (assetId: string) => void;
 }) {
+  const t = useT();
   const photoAssets = useProjectStore((s) => s.project?.photoAssets ?? []);
+  const scene = useProjectStore((s) => s.project?.scene ?? 'collage');
   const addPhotoAsset = useProjectStore((s) => s.addPhotoAsset);
   const scatterAllPhotos = useProjectStore((s) => s.scatterAllPhotos);
   const hasPhotos = photoAssets.length > 0;
@@ -92,9 +95,9 @@ export function PhotoPanel({
 
   return (
     <div className="photo-panel">
-      <h3>照片素材</h3>
+      <h3>{t('photoAssets')}</h3>
       <button className="upload-btn" onClick={() => fileInputRef.current?.click()}>
-        上传照片
+        {t('uploadPhotos')}
       </button>
       <input
         ref={fileInputRef}
@@ -104,9 +107,9 @@ export function PhotoPanel({
         onChange={handleUpload}
         hidden
       />
-      {hasPhotos && (
-        <button className="scatter-btn" onClick={scatterAllPhotos} title="把所有照片散落到画布">
-          一键散落
+      {hasPhotos && scene === 'collage' && (
+        <button className="scatter-btn" onClick={scatterAllPhotos} title={t('scatterAllTip')}>
+          {t('scatterAll')}
         </button>
       )}
       <div className="photo-list">
@@ -117,13 +120,13 @@ export function PhotoPanel({
             draggable
             onDragStart={(e) => handleDragStart(e, asset.id)}
             onClick={() => onAddToCanvas?.(asset.id)}
-            title="拖到画布或点击添加到中心"
+            title={t('photoThumbTip')}
           >
             <img src={asset.dataUrl} alt={asset.fileName} draggable={false} />
           </div>
         ))}
       </div>
-      {dragOver && <div className="drop-overlay">拖入文件以上传</div>}
+      {dragOver && <div className="drop-overlay">{t('dropToUpload')}</div>}
     </div>
   );
 }

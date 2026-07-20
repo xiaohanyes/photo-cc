@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useProjectStore } from '@/store/project';
+import { useT, tn } from '@/i18n';
 
 interface GradientPreset {
   name: string;
@@ -28,16 +29,14 @@ interface Props {
 }
 
 export function BackgroundEditor({ open, onClose }: Props) {
+  const t = useT();
   const project = useProjectStore((s) => s.project);
-  const styleId = project?.styleId;
-  const styles = useProjectStore((s) => s.styles);
   const setCustomBackground = useProjectStore((s) => s.setCustomBackground);
   const [tab, setTab] = useState<'color' | 'image'>('color');
   const [colorValue, setColorValue] = useState('#ffffff');
 
   if (!open || !project) return null;
 
-  const style = styles.find((s) => s.id === styleId);
   const isCustom = project.customBackground !== null;
 
   const handleColorApply = () => {
@@ -62,13 +61,13 @@ export function BackgroundEditor({ open, onClose }: Props) {
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>调整背景</h3>
+          <h3>{t('editBackground')}</h3>
           <button className="modal-close" onClick={onClose}>×</button>
         </div>
         <div className="modal-body">
           <div className="bg-tabs">
-            <button className={tab === 'color' ? 'active' : ''} onClick={() => setTab('color')}>纯色</button>
-            <button className={tab === 'image' ? 'active' : ''} onClick={() => setTab('image')}>图片</button>
+            <button className={tab === 'color' ? 'active' : ''} onClick={() => setTab('color')}>{t('solidColor')}</button>
+            <button className={tab === 'image' ? 'active' : ''} onClick={() => setTab('image')}>{t('image')}</button>
           </div>
           {tab === 'color' && (
             <div className="bg-color-section">
@@ -78,12 +77,12 @@ export function BackgroundEditor({ open, onClose }: Props) {
                 onChange={(e) => setColorValue(e.target.value)}
               />
               <span className="bg-color-value">{colorValue}</span>
-              <button className="btn" onClick={handleColorApply}>应用</button>
+              <button className="btn" onClick={handleColorApply}>{t('apply')}</button>
             </div>
           )}
           {tab === 'color' && (
             <div className="bg-gradient-section">
-              <label className="bg-section-label">渐变预设</label>
+              <label className="bg-section-label">{t('gradientPresets')}</label>
               <div className="gradient-presets">
                 {GRADIENT_PRESETS.map((g) => (
                   <button
@@ -91,7 +90,7 @@ export function BackgroundEditor({ open, onClose }: Props) {
                     className="gradient-preset"
                     style={{ background: g.value }}
                     onClick={() => setCustomBackground(g.value)}
-                    title={g.name}
+                    title={tn(g.name)}
                   />
                 ))}
               </div>
@@ -100,14 +99,14 @@ export function BackgroundEditor({ open, onClose }: Props) {
           {tab === 'image' && (
             <div className="bg-image-section">
               <label className="btn upload-label">
-                上传背景图
+                {t('uploadBgImage')}
                 <input type="file" accept="image/*" onChange={handleImageUpload} hidden />
               </label>
             </div>
           )}
           {isCustom && (
             <button className="btn btn-secondary" onClick={handleReset}>
-              恢复默认背景
+              {t('resetBackground')}
             </button>
           )}
         </div>

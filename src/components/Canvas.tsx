@@ -1,5 +1,6 @@
 import { useRef, useCallback, useState, useEffect, forwardRef } from 'react';
 import { useProjectStore } from '@/store/project';
+import { useT } from '@/i18n';
 import { editingCanvasSize } from '@/types';
 import type {
   SlotInstance,
@@ -24,6 +25,7 @@ export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
   { onSelectText, onSelectSlot, onSelectFreeItem },
   forwardedRef,
 ) {
+  const t = useT();
   const project = useProjectStore((s) => s.project);
   const styles = useProjectStore((s) => s.styles);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -54,7 +56,7 @@ export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
   }, [aspectRatio, customRatio]);
 
   if (!project) {
-    return <div className="canvas-empty">请先选择模板</div>;
+    return <div className="canvas-empty">{t('selectTemplateFirst')}</div>;
   }
 
   const style = styles.find((s) => s.id === project.styleId);
@@ -63,7 +65,7 @@ export const Canvas = forwardRef<HTMLDivElement, CanvasProps>(function Canvas(
   );
 
   if (!style || !layout) {
-    return <div className="canvas-empty">模板数据异常</div>;
+    return <div className="canvas-empty">{t('templateDataError')}</div>;
   }
 
   const customBg = project.customBackground;
@@ -181,6 +183,7 @@ function SlotView({
 }) {
   const assignPhotoToSlot = useProjectStore((s) => s.assignPhotoToSlot);
   const addPhotoAsset = useProjectStore((s) => s.addPhotoAsset);
+  const t = useT();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const border: BorderConfig = slot.borderOverride ?? style.slotBorder;
@@ -246,7 +249,7 @@ function SlotView({
           }}
         />
       ) : (
-        <span className="slot-placeholder">点击或拖放照片到此处</span>
+        <span className="slot-placeholder">{t('slotPlaceholder')}</span>
       )}
       <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={handleFileChange} />
     </div>

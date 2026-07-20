@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useProjectStore } from '@/store/project';
+import { useT } from '@/i18n';
 import { LayoutSelector } from '@/components/LayoutSelector';
 import { StyleSelector } from '@/components/StyleSelector';
 import { Canvas } from '@/components/Canvas';
@@ -14,7 +15,7 @@ import { ExportDialog } from '@/components/ExportDialog';
 import { CanvasSizeDialog } from '@/components/CanvasSizeDialog';
 import './App.css';
 
-type Phase = 'loading' | 'select-template' | 'editor';
+type Phase = 'loading' | 'home' | 'collage-pick' | 'editor';
 
 type Selection =
   | { kind: 'slot'; id: string }
@@ -23,8 +24,10 @@ type Selection =
   | null;
 
 function App() {
+  const t = useT();
   const project = useProjectStore((s) => s.project);
   const loadFromStorage = useProjectStore((s) => s.loadFromStorage);
+  const init = useProjectStore((s) => s.init);
   const styles = useProjectStore((s) => s.styles);
   const addTextOverlay = useProjectStore((s) => s.addTextOverlay);
   const addLabel = useProjectStore((s) => s.addLabel);
@@ -44,13 +47,13 @@ function App() {
 
   useEffect(() => {
     loadFromStorage().then((restored) => {
-      if (!restored) setPhase('select-template');
+      if (!restored) setPhase('home');
     });
   }, [loadFromStorage]);
 
   useEffect(() => {
     if (project) setPhase('editor');
-    else setPhase('select-template');
+    else setPhase((p) => (p === 'collage-pick' ? p : 'home'));
   }, [project]);
 
   const removeTextOverlay = useProjectStore((s) => s.removeTextOverlay);
@@ -108,15 +111,43 @@ function App() {
     setSelection({ kind: 'free', id });
   }, [addFreeItem]);
 
+  const startBeautify = useCallback(() => {
+    // Beautify = 1-slot collage at engine level; real preset flow lands in M2
+    init('single', 'minimal', 'beautify');
+  }, [init]);
+
   if (phase === 'loading') {
-    return <div className="loading">加载中...</div>;
+    return <div className="loading">{t('loading')}</div>;
   }
 
-  if (phase === 'select-template') {
+  if (phase === 'home') {
+    return (
+      <div className="home">
+        <h1>Photo CC</h1>
+        <p className="home-tagline">{t('tagline')}</p>
+        <div className="home-cards">
+          <button className="home-card" onClick={startBeautify}>
+            <h2>{t('homeBeautifyTitle')}</h2>
+            <p>{t('homeBeautifyDesc')}</p>
+          </button>
+          <button className="home-card" onClick={() => setPhase('collage-pick')}>
+            <h2>
+              {t('homeCollageTitle')}
+              <span className="beta-badge">{t('beta')}</span>
+            </h2>
+            <p>{t('homeCollageDesc')}</p>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === 'collage-pick') {
     return (
       <div className="template-select">
+        <button className="btn btn-back" onClick={() => setPhase('home')}>{t('back')}</button>
         <h1>Photo CC</h1>
-        <p>选择布局和风格开始创作</p>
+        <p>{t('collagePickHint')}</p>
         <div className="template-select-panels">
           <LayoutSelector selectedStyleId={selectedStyleId} />
           <StyleSelector selectedId={selectedStyleId} onSelect={setSelectedStyleId} />

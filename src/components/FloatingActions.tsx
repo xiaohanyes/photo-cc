@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useProjectStore } from '@/store/project';
+import { useT, tn } from '@/i18n';
 
 interface Props {
   onAddText: () => void;
@@ -8,6 +9,7 @@ interface Props {
 }
 
 export function FloatingActions({ onAddText, onEditBackground, onAddLabel }: Props) {
+  const t = useT();
   const canUndo = useProjectStore((s) => s.canUndo());
   const canRedo = useProjectStore((s) => s.canRedo());
   const undo = useProjectStore((s) => s.undo);
@@ -34,20 +36,16 @@ export function FloatingActions({ onAddText, onEditBackground, onAddLabel }: Pro
 
   return (
     <div className="floating-actions">
-      <button
-        className="fab"
-        onClick={onAddText}
-        title="添加文字"
-      >
+      <button className="fab" onClick={onAddText} title={t('addText')}>
         T
       </button>
       <div className="label-wrap" ref={labelWrapRef}>
         <button
           className="fab"
           onClick={() => setLabelOpen((v) => !v)}
-          title="添加标签"
+          title={t('addLabel')}
         >
-          标签
+          {t('labelBtn')}
         </button>
         {labelOpen && (
           <div className="label-picker">
@@ -57,34 +55,20 @@ export function FloatingActions({ onAddText, onEditBackground, onAddLabel }: Pro
                 className="label-picker-item"
                 onClick={() => handlePickLabel(p.id)}
               >
-                {p.name}
+                {tn(p.name)}
               </button>
             ))}
           </div>
         )}
       </div>
-      <button
-        className="fab"
-        onClick={onEditBackground}
-        title="调整背景"
-      >
-        背景
+      <button className="fab" onClick={onEditBackground} title={t('editBackground')}>
+        {t('backgroundBtn')}
       </button>
       <span className="fab-divider" />
-      <button
-        className="fab fab-sm"
-        disabled={!canUndo}
-        onClick={undo}
-        title="撤销 (Ctrl+Z)"
-      >
+      <button className="fab fab-sm" disabled={!canUndo} onClick={undo} title={t('undoTip')}>
         ↩
       </button>
-      <button
-        className="fab fab-sm"
-        disabled={!canRedo}
-        onClick={redo}
-        title="重做 (Ctrl+Y)"
-      >
+      <button className="fab fab-sm" disabled={!canRedo} onClick={redo} title={t('redoTip')}>
         ↪
       </button>
     </div>

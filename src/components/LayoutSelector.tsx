@@ -1,4 +1,5 @@
 import { useProjectStore } from '@/store/project';
+import { useT, tn } from '@/i18n';
 import type { Layout as LayoutType, GridSlot, FreeformSlot } from '@/types';
 
 interface Props {
@@ -6,26 +7,27 @@ interface Props {
 }
 
 export function LayoutSelector({ selectedStyleId }: Props) {
+  const t = useT();
   const layouts = useProjectStore((s) => s.layouts);
   const init = useProjectStore((s) => s.init);
 
   const handleSelect = (layoutId: string) => {
-    init(layoutId, selectedStyleId);
+    init(layoutId, selectedStyleId, 'collage');
   };
 
   return (
     <div className="layout-selector">
-      <h3>选择布局</h3>
+      <h3>{t('chooseLayout')}</h3>
       <div className="layout-grid">
         {layouts.map((layout) => (
           <button
             key={layout.id}
             className="layout-item"
             onClick={() => handleSelect(layout.id)}
-            title={`${layout.name} (${layout.slotCount}图)`}
+            title={`${tn(layout.name)} (${layout.slotCount}${t('photosSuffix')})`}
           >
             <LayoutThumbnail layout={layout} />
-            <span className="layout-name">{layout.name}</span>
+            <span className="layout-name">{tn(layout.name)}</span>
           </button>
         ))}
       </div>
@@ -54,7 +56,7 @@ function LayoutThumbnail({ layout }: { layout: LayoutType }) {
               width={gs.colSpan * cellW - 4}
               height={gs.rowSpan * cellH - 4}
               rx={2}
-              fill="#d0d5dd"
+              fill="var(--muted)"
             />
           );
         })}
@@ -74,7 +76,7 @@ function LayoutThumbnail({ layout }: { layout: LayoutType }) {
             width={fs.width * w / 100 - 2}
             height={fs.height * h / 100 - 2}
             rx={2}
-            fill="#d0d5dd"
+            fill="var(--muted)"
           />
         );
       })}

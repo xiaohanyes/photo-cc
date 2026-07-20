@@ -172,6 +172,8 @@
   color: var(--danger);
   background: var(--danger-bg);
   border-color: var(--danger-border);
+}
+
 /* port 01: back-home + click-to-rename project title */
 button.toolbar-back {
   padding: 0.25rem 0.6rem;

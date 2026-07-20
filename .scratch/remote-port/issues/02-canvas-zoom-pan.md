@@ -6,10 +6,18 @@
 
 **Blocked by:** None — can start immediately.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] 画布可缩放（按钮 ± 与 Ctrl+滚轮），有当前百分比显示，可一键复位适配
-- [ ] 画布可平移（空格+拖拽或抓手），复位同时归位
-- [ ] 缩放/平移不进 undo 栈、不持久化、不影响导出结果
-- [ ] 图片尺寸手柄与远程修复对齐（若本地已无此 bug，票内注明验证结论）
-- [ ] `npm run build` 与 `npm run test:e2e` 通过
+- [x] 画布可缩放（按钮 ± 与 Ctrl+滚轮），有当前百分比显示，可一键复位适配
+- [x] 画布可平移（空格+拖拽或抓手），复位同时归位
+- [x] 缩放/平移不进 undo 栈、不持久化、不影响导出结果
+- [x] 图片尺寸手柄与远程修复对齐（若本地已无此 bug，票内注明验证结论）
+- [x] `npm run build` 与 `npm run test:e2e` 通过
+
+## 实现记录
+
+- 视图状态（userZoom/panOffset/handTool）全部为 Canvas 组件本地 React state，不接触 Zustand store，天然不进 undo/持久化；导出走 `.canvas-viewport` 逻辑尺寸且 exporter 已有 `transform: 'none'` override，平移 translate 加在其父级 `.canvas-scaled-box` 上，导出路径未受影响（E2E 导出断言 1440×1080 通过验证）。
+- 缩放以现有 ResizeObserver fit 为 100% 基准（effScale = fitScale × userZoom），画布比例变化时视图自动复位到适配；Ctrl/Cmd+滚轮以光标为中心缩放（native wheel 监听 passive:false）。
+- 平移：抓手工具（H 或工具条按钮切换）或按住空格拖拽，wrapper 捕获阶段拦截避免触发元素拖拽；百分比按钮点击复位缩放+平移。
+- 图片尺寸手柄：本地确认仍存在远程修复前的 bug（四角均按 SE 角逻辑增长、上/左边缘方向反）——已按远程 f1833bc 移植 per-handle 锚定逻辑（scale-nw/ne/sw/se/top/bottom/left/right）。
+- 远程的「缩放工具 Z（按住左键左右滑动缩放）」未移植：验收项未要求，Ctrl+滚轮 + ± 按钮已覆盖该交互。

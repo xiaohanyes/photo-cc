@@ -185,6 +185,11 @@ const zh = {
   bgTabLinear: '线性', // ticket 06
   bgTabPattern: '图案', // ticket 06
   comingSoon: '即将上线', // ticket 06
+  // port 02: 画布视图缩放/平移工具
+  zoomIn: '放大 (Ctrl+滚轮)',
+  zoomOut: '缩小 (Ctrl+滚轮)',
+  zoomResetTip: '当前缩放，点击复位适配窗口',
+  handToolTip: '抓手工具 (H)，或按住空格拖动',
 } as const;
 
 export type MsgKey = keyof typeof zh;
@@ -360,6 +365,11 @@ const en: Record<MsgKey, string> = {
   bgTabLinear: 'Linear', // ticket 06
   bgTabPattern: 'Pattern', // ticket 06
   comingSoon: 'Coming soon', // ticket 06
+  // port 02: canvas view zoom/pan tools
+  zoomIn: 'Zoom in (Ctrl+wheel)',
+  zoomOut: 'Zoom out (Ctrl+wheel)',
+  zoomResetTip: 'Current zoom — click to reset to fit',
+  handToolTip: 'Hand tool (H), or hold Space and drag',
 };
 
 const dicts: Record<Lang, Record<MsgKey, string>> = { zh, en };

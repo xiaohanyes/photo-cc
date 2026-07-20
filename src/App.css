@@ -405,6 +405,40 @@
   background: var(--border);
 }
 
+/* ── Canvas view tools (zoom/pan, port 02) ──
+   Anchored to .canvas-area (relative), sibling of .canvas-wrapper so the
+   hand-tool pointer capture on the wrapper never swallows their clicks. */
+.canvas-view-tools {
+  position: absolute;
+  bottom: 1rem;
+  right: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem;
+  background: var(--surface);
+  border-radius: 10px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+  z-index: 20;
+}
+
+.fab-zoom-pct {
+  width: auto;
+  min-width: 3rem;
+  padding: 0 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.fab-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.fab-active:hover {
+  background: var(--accent-hover);
+}
+
 /* ── Modal ── */
 .modal-overlay {
   position: fixed;

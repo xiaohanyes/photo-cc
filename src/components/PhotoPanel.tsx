@@ -10,11 +10,19 @@ export function PhotoPanel({
   const t = useT();
   const photoAssets = useProjectStore((s) => s.project?.photoAssets ?? []);
   const scene = useProjectStore((s) => s.project?.scene ?? 'collage');
+  const freeItems = useProjectStore((s) => s.project?.freePlacementItems ?? []);
+  const slots = useProjectStore((s) => s.project?.slots ?? []);
   const addPhotoAsset = useProjectStore((s) => s.addPhotoAsset);
+  const deletePhotoAsset = useProjectStore((s) => s.deletePhotoAsset); // port 04
   const scatterAllPhotos = useProjectStore((s) => s.scatterAllPhotos);
   const hasPhotos = photoAssets.length > 0;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
+
+  // port 04: assets referenced by a slot or a free item cannot be deleted
+  const usedIds = new Set<string>();
+  for (const item of freeItems) usedIds.add(item.photoAssetId);
+  for (const s of slots) if (s.photoAssetId) usedIds.add(s.photoAssetId);
 
   const handleFiles = useCallback(
     (files: FileList | null) => {
@@ -113,18 +121,33 @@ export function PhotoPanel({
         </button>
       )}
       <div className="photo-list">
-        {photoAssets.map((asset) => (
-          <div
-            key={asset.id}
-            className="photo-thumb"
-            draggable
-            onDragStart={(e) => handleDragStart(e, asset.id)}
-            onClick={() => onAddToCanvas?.(asset.id)}
-            title={t('photoThumbTip')}
-          >
-            <img src={asset.dataUrl} alt={asset.fileName} draggable={false} />
-          </div>
-        ))}
+        {photoAssets.map((asset) => {
+          const inUse = usedIds.has(asset.id);
+          return (
+            <div
+              key={asset.id}
+              className="photo-thumb"
+              draggable
+              onDragStart={(e) => handleDragStart(e, asset.id)}
+              onClick={() => onAddToCanvas?.(asset.id)}
+              title={inUse ? t('photoInUseTip') : t('photoThumbTip')}
+            >
+              <img src={asset.dataUrl} alt={asset.fileName} draggable={false} />
+              {!inUse && (
+                <button
+                  className="photo-delete-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    deletePhotoAsset(asset.id);
+                  }}
+                  title={t('deletePhotoAssetTip')}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
       {dragOver && <div className="drop-overlay">{t('dropToUpload')}</div>}
     </div>

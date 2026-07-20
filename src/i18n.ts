@@ -190,6 +190,13 @@ const zh = {
   zoomOut: '缩小 (Ctrl+滚轮)',
   zoomResetTip: '当前缩放，点击复位适配窗口',
   handToolTip: '抓手工具 (H)，或按住空格拖动',
+  // port 04
+  saveStatusSaved: '已保存',
+  saveStatusSaving: '保存中…',
+  saveStatusUnsaved: '未保存',
+  autoSaveTip: '自动保存到浏览器',
+  photoInUseTip: '已在画布中使用，先从画布移除才能删除',
+  deletePhotoAssetTip: '删除素材',
 } as const;
 
 export type MsgKey = keyof typeof zh;
@@ -370,6 +377,13 @@ const en: Record<MsgKey, string> = {
   zoomOut: 'Zoom out (Ctrl+wheel)',
   zoomResetTip: 'Current zoom — click to reset to fit',
   handToolTip: 'Hand tool (H), or hold Space and drag',
+  // port 04
+  saveStatusSaved: 'Saved',
+  saveStatusSaving: 'Saving…',
+  saveStatusUnsaved: 'Unsaved',
+  autoSaveTip: 'Auto-saved to your browser',
+  photoInUseTip: 'In use on canvas — remove it from the canvas first',
+  deletePhotoAssetTip: 'Delete photo',
 };
 
 const dicts: Record<Lang, Record<MsgKey, string>> = { zh, en };

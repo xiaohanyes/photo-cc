@@ -286,6 +286,8 @@ export interface ProjectStore {
   undoStack: Project[];
   redoStack: Project[];
   transactionActive: boolean;
+  /** port 04: auto-save lifecycle, driven by the IndexedDB subscription below. */
+  saveStatus: 'saved' | 'saving' | 'unsaved';
 
   init: (layoutId: string, styleId: string, scene?: Scene) => void;
 
@@ -296,6 +298,8 @@ export interface ProjectStore {
   setCanvasSize: (size: CanvasSize) => void;
 
   addPhotoAsset: (asset: PhotoAsset) => void;
+  /** port 04: delete an asset not referenced by any slot or free item (no-op if in use). */
+  deletePhotoAsset: (id: string) => void;
   assignPhotoToSlot: (slotId: string, assetId: string) => void;
   removePhotoFromSlot: (slotId: string) => void;
   updateAdjustment: (slotId: string, patch: Partial<PhotoAdjustment>) => void;
@@ -348,6 +352,7 @@ export const useProjectStore = create(
     undoStack: [],
     redoStack: [],
     transactionActive: false,
+    saveStatus: 'saved',
 
     init: (layoutId, styleId, scene) => {
       set({ project: createProject(layoutId, styleId, scene), undoStack: [], redoStack: [] });
@@ -542,6 +547,30 @@ export const useProjectStore = create(
       });
     },
 
+    // port 04: remove an unused asset from the library. Referenced assets are
+    // kept — the panel hides the delete affordance for them, and the store
+    // double-checks so a stale click can never orphan a slot or free item.
+    deletePhotoAsset: (id) => {
+      set((state) => {
+        const prev = state.project;
+        if (!prev) return state;
+        const inUse =
+          prev.freePlacementItems.some((i) => i.photoAssetId === id) ||
+          prev.slots.some((s) => s.photoAssetId === id);
+        if (inUse) return state;
+        if (!prev.photoAssets.some((a) => a.id === id)) return state;
+        const next = pushUndo(state);
+        return {
+          ...next,
+          project: {
+            ...prev,
+            photoAssets: prev.photoAssets.filter((a) => a.id !== id),
+            updatedAt: Date.now(),
+          },
+        };
+      });
+    },
+
     assignPhotoToSlot: (slotId, assetId) => {
       set((state) => {
         if (!state.project) return state;
@@ -706,41 +735,55 @@ export const useProjectStore = create(
         const next = pushUndo(state);
         const [editW, editH] = projectEditingSize(prev);
         const canvasAspect = editW / editH;
-        const items = prev.photoAssets.map((asset, i) => {
-          const aspect = asset.height ? asset.width / asset.height : 1;
-          const width = 25 + Math.random() * 10;
-          // Preserve image aspect: height % = width % × (canvasW/canvasH) / imageAspect
-          const height = (width * canvasAspect) / aspect;
-          const x = 5 + Math.random() * Math.max(0, 90 - width);
-          const y = 5 + Math.random() * Math.max(0, 90 - height);
-          const rot = -15 + Math.random() * 30;
-          return {
-            id: generateId(),
-            photoAssetId: asset.id,
-            x,
-            y,
-            width,
-            height,
-            rotation: Math.round(rot),
-            zIndex: i,
-            fillMode: 'cover' as FillMode,
-            lockAspectRatio: false,
-            adjustment: { ...DEFAULT_ADJUSTMENT },
-            borderOverride: {
-              width: 8,
-              color: '#ffffff',
-              style: 'solid' as const,
-            },
-            shadowOverride: {
-              offsetX: 2,
-              offsetY: 6,
-              blur: 14,
-              spread: 0,
-              color: 'rgba(0,0,0,0.25)',
-            },
-            cornerRadiusOverride: 2,
-          } satisfies FreePlacementItem;
+
+        // Random x/y keeps the item inside a 5%–95% safe area; rotation ±15°.
+        const randomPose = (width: number, height: number) => ({
+          x: 5 + Math.random() * Math.max(0, 90 - width),
+          y: 5 + Math.random() * Math.max(0, 90 - height),
+          rotation: Math.round(-15 + Math.random() * 30),
         });
+
+        // port 04: canvas already has free items → only re-roll their position
+        // and rotation, keeping ids/sizes/effects so selection and undo history
+        // stay coherent. Empty canvas → build fresh items from the library.
+        let items: FreePlacementItem[];
+        if (prev.freePlacementItems.length > 0) {
+          items = prev.freePlacementItems.map((item) => ({
+            ...item,
+            ...randomPose(item.width, item.height),
+          }));
+        } else {
+          items = prev.photoAssets.map((asset, i) => {
+            const aspect = asset.height ? asset.width / asset.height : 1;
+            const width = 25 + Math.random() * 10;
+            // Preserve image aspect: height % = width % × (canvasW/canvasH) / imageAspect
+            const height = (width * canvasAspect) / aspect;
+            return {
+              id: generateId(),
+              photoAssetId: asset.id,
+              width,
+              height,
+              ...randomPose(width, height),
+              zIndex: i,
+              fillMode: 'cover' as FillMode,
+              lockAspectRatio: false,
+              adjustment: { ...DEFAULT_ADJUSTMENT },
+              borderOverride: {
+                width: 8,
+                color: '#ffffff',
+                style: 'solid' as const,
+              },
+              shadowOverride: {
+                offsetX: 2,
+                offsetY: 6,
+                blur: 14,
+                spread: 0,
+                color: 'rgba(0,0,0,0.25)',
+              },
+              cornerRadiusOverride: 2,
+            } satisfies FreePlacementItem;
+          });
+        }
         return {
           ...next,
           project: {
@@ -1077,15 +1120,31 @@ export const useProjectStore = create(
   })),
 );
 
-// Auto-save to IndexedDB on project change
+// Auto-save to IndexedDB on project change.
+// port 04: expose the save lifecycle as store.saveStatus so the toolbar can
+// show it — 'unsaved' while the 500ms debounce is pending, 'saving' during the
+// IndexedDB write, 'saved' once it lands (back to 'unsaved' on write failure).
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 useProjectStore.subscribe(
   (state) => state.project,
-  (project) => {
-    if (!project) return;
+  (project, prevProject) => {
+    if (!project || project === prevProject) return;
+    useProjectStore.setState({ saveStatus: 'unsaved' });
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      saveProject(project).catch(console.error);
+      useProjectStore.setState({ saveStatus: 'saving' });
+      saveProject(project)
+        .then(() => {
+          // A newer edit may have re-armed the debounce meanwhile — don't
+          // overwrite its 'unsaved' with a stale 'saved'.
+          if (useProjectStore.getState().project === project) {
+            useProjectStore.setState({ saveStatus: 'saved' });
+          }
+        })
+        .catch((err) => {
+          console.error(err);
+          useProjectStore.setState({ saveStatus: 'unsaved' });
+        });
     }, 500);
   },
 );

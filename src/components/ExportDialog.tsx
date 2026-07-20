@@ -15,6 +15,8 @@ export function ExportDialog({ open, onClose, canvasRef }: Props) {
   const t = useT();
   const project = useProjectStore((s) => s.project);
   const updateExportConfig = useProjectStore((s) => s.updateExportConfig);
+  const beginTransaction = useProjectStore((s) => s.beginTransaction); // port 04
+  const endTransaction = useProjectStore((s) => s.endTransaction); // port 04
   const styles = useProjectStore((s) => s.styles);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -112,6 +114,9 @@ export function ExportDialog({ open, onClose, canvasRef }: Props) {
                 step={0.01}
                 value={cfg.quality}
                 onChange={(e) => updateExportConfig({ quality: Number(e.target.value) })}
+                onPointerDown={beginTransaction}
+                onPointerUp={endTransaction}
+                onPointerCancel={endTransaction}
               />
             </div>
           )}
